@@ -8,7 +8,7 @@ allowed-tools: Bash(git-commit-context:*), Bash(git status:*), Bash(git diff:*),
 
 ## Workflow
 
-1. **Read the context.** `git-commit-context` returns status, diffs, and the last 10 subjects in one call. Treat the log as the style spec: prefix convention, subject shape, whether bodies are normal here.
+1. **Read the context.** `git-commit-context` returns status, diffs, and the last 10 subjects in one call. Treat the log as the style spec: prefix convention, subject shape, and, from `git log -10 --format='%s%n%b'` since the subjects carry no bodies, whether bodies are normal here.
 2. **Check the gate.** Formatter applied, pre-commit tests/lint green. If the gate failed, stop and report.
 3. **Split, then stage.** See below.
 4. **Consider amend or absorb.** Unless the request already names amend or absorb, ask first:
@@ -39,7 +39,7 @@ Ask only when two intents genuinely overlap inside one file and the diff can't s
 
 ## Message
 
-The subject names the change at the altitude a reader scanning the log needs, without restating the diff. Add a body only for what the diff can't show: why it was needed, a non-obvious constraint, what it breaks, a migration step, or why the obvious alternative lost.
+The subject names the change at the altitude a reader scanning the log needs, without restating the diff. Add a body only for what the diff can't show: why it was needed, a non-obvious constraint, what it breaks, a migration step, or why the obvious alternative lost. Every claim in a body comes from the diff, the code, or the user; a reason you'd be guessing at stays out.
 
 **Too vague (describes the process, not the change):**
 `Fix issues`, `Address review feedback`, `Update based on suggestions`
