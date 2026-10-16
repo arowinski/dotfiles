@@ -21,6 +21,7 @@
       "Edit(~/.claude/retro-pending.md)",
       "Edit(~/.claude/news-history.md)",
       "Read(~/.claude/news-history.md)",
+      "Edit(~/.claude/explain/**)",
       "WebSearch",
       "WebFetch(domain:github.com)",
       "WebFetch(domain:raw.githubusercontent.com)",
