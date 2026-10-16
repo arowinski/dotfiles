@@ -255,6 +255,7 @@
     "workflow-authoring": "name-only",
     "review-fanout": "name-only",
     "debate": "name-only",
+    "anthropic-skills:deep-research": "name-only",
     "anthropic-skills:skill-creator": "off",
     "anthropic-skills:built-in-browser": "off",
     "anthropic-skills:chrome-browser": "off",

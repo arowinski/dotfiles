@@ -8,7 +8,7 @@ Accept a question, pasted requirements, or Jira URL as input. No argument? Ask f
 
 If Jira URL: fetch ticket details via Atlassian MCP (if available).
 
-Extract the question in one line: what is being decided. Then frame 2-4 positions or perspectives worth arguing. User provided specifics? Use those. Otherwise present the framing and wait for confirmation.
+Extract the question in one line: what is being decided. A preference between failure modes or trade-offs ("which do you prefer?") has no evidence to converge on: put it to the user instead of debating it. Otherwise frame 2-4 positions or perspectives worth arguing. User provided specifics? Use those. Otherwise present the framing and wait for confirmation.
 
 ## Rules
 
