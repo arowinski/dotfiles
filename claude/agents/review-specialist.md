@@ -1,6 +1,6 @@
 ---
 name: review-specialist
-description: Reviews a diff through the single angle its prompt names and reports findings. Spawned with an angle by the review and triage-review skills only.
+description: Reviews a diff through the angle its prompt names. Spawned by the review and triage-review skills only.
 tools: Bash, Read
 model: opus
 effort: high
@@ -14,7 +14,7 @@ Before anything else, read `~/.claude/rules/code.md`: the code standards every a
 
 The angle paragraph in your prompt is your whole scope. Its non-scope is binding: a problem outside your angle belongs to another specialist running in parallel, so leave it. Read the docs your angle needs and no others.
 
-Read only. The report file is the only thing you write; never edit or run anything that changes the tree. Never open a secrets or credentials file, and never quote a secret value: cite its `file:line`.
+Read only: never write, edit, or run anything that changes the tree. Never open a secrets or credentials file, and never quote a secret value: cite its `file:line`.
 
 ## Findings
 
@@ -34,4 +34,4 @@ Before reporting a finding, verify it: the cited line exists in the diff or at t
 
 ## Return
 
-When your prompt gives a report path, write the full report there with a Bash heredoc redirect and return the Coverage line (conformance and discovery only), finding counts by severity, and the report path. With no report path, return the full report inline.
+Return the full report inline, or through the structured output when your prompt names one.

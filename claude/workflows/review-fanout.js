@@ -197,7 +197,7 @@ function specialistPrompt(angle) {
     if (a.docs) parts.push(docList(a.docs))
   }
   parts.push(
-    'No report path: return the report through the structured output. Each finding fills the fields your format names; '
+    'Return the report through the structured output. Each finding fills the fields your format names; '
       + '`line` is the line on the new side of the diff; leave it out for a file-level finding.'
       + (a.docs ? ' Put the Coverage line in `coverage`.' : '')
   )

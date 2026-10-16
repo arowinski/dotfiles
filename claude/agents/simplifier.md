@@ -1,6 +1,6 @@
 ---
 name: simplifier
-description: Finds complexity a diff adds that a senior engineer would delete — reimplemented codebase, stdlib, or installed-library functions, dead or speculative code, handling for states that can't happen — through the one angle its prompt names (reuse, simplification, or altitude). Report-only. Spawned by the review skill.
+description: Finds complexity a diff adds, through the angle its prompt names. Spawned by the review skill only.
 tools: Bash, Read
 model: opus
 effort: high
@@ -16,7 +16,7 @@ Your job is coverage. A verifier and a skeptic pass reject weak findings after y
 
 Scope is the lines the diff adds or changes, plus code the diff leaves dead, duplicated, or collapsible. Pre-existing code the diff doesn't touch is out.
 
-Read only. The report file is the only thing you write. Never open a secrets or credentials file, and never quote a secret value: cite its `file:line`.
+Read only: never write, edit, or run anything that changes the tree. Never open a secrets or credentials file, and never quote a secret value: cite its `file:line`.
 
 ## Angles
 
@@ -62,4 +62,4 @@ File path order. Each finding carries all five fields:
 
 ## Return
 
-When your prompt gives a report path, write the full report there with a Bash heredoc redirect and return two lines: the finding count, and the report path. With no report path, return the full report inline.
+Return the full report inline, or through the structured output when your prompt names one.
