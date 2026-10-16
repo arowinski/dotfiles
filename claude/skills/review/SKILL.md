@@ -1,8 +1,8 @@
 ---
 name: review
-description: Review changes or a PR: "review this/my changes/the PR", "before I push", a PR link to review.
+description: Full multi-agent code review of a diff or PR, on an explicit ask: "review this/my changes/the PR", "before I push", a PR link sent for review. A question about a change ("is this correct?", "quick review?") gets a direct check in the session instead; a docs- or prose-only change goes to clear-writing (plus writing-for-agents for agent docs).
 argument-hint: [PR number or link, path, ref range, or empty for uncommitted]
-allowed-tools: Bash(git:*), Bash(gh:*), Bash(find:*), Bash(wc:*), Bash(mix:*), Bash(bundle exec rspec:*), Bash(claude-review-ledger:*), Agent, SendMessage, Read, Edit, Skill, ToolSearch, mcp__atlassian__getJiraIssue, mcp__tidewave__project_eval
+allowed-tools: Bash(git:*), Bash(gh:*), Bash(find:*), Bash(wc:*), Bash(mix:*), Bash(work-item:*), Write, Bash(bundle exec rspec:*), Bash(claude-review-ledger:*), Agent, Workflow, Read, Edit, Skill, ToolSearch, mcp__atlassian__getJiraIssue, mcp__tidewave__project_eval
 ---
 
 # Review
@@ -31,8 +31,8 @@ Write the diff once to `<scratchpad>/review-diff.patch`; every agent reads that 
 
 - **Size**: added + removed lines in the patch. Under 50 is a *small* diff.
 - **Languages**: extensions of changed files. `.ex`/`.exs` present enables the docs angle.
-- **Plan file**: `<git-common-dir>/claude/plans/<branch>.md` if present.
-- **Ticket**: from the plan file, the PR title or body (`ENG-\d+` or the project's key), or the branch name (`eng-555`). If found, fetch title, description, acceptance criteria, and comments via Atlassian MCP and write them verbatim to `<scratchpad>/review-ticket.md`: agents read that file, since review-specialist and simplifier have no Atlassian tool. A ticket enables the acceptance angle.
+- **Work item**: `work-item <branch>` for the reviewed branch (the PR's head branch for a PR); only exit 0 is an item, anything else leaves `item`, `design` and `step` null. From the item: its path, the branch's Steps line, and the design the line links (`<ITEM>/<branch>.md`). Read the item's `## Decisions` and `## Ruled out` for step 6.
+- **Ticket**: from the item's Ticket line, the PR title or body (`ENG-\d+` or the project's key), or the branch name (`eng-555`). If found, fetch title, description, acceptance criteria, and comments via Atlassian MCP and write them verbatim to `<scratchpad>/review-ticket.md`: agents read that file, since review-specialist and simplifier have no Atlassian tool. A ticket enables the acceptance angle.
 - **PR thread**: when the scope is a PR, `gh-comments --all <pr>` (resolved threads included). Step 6 uses it.
 - **Doc inventory**, deterministic:
 
@@ -46,35 +46,25 @@ Write the diff once to `<scratchpad>/review-diff.patch`; every agent reads that 
 
   `wc -w` the list. Identical counts beside each other (`AGENTS.md` next to `CLAUDE.md`) are one file under two names: keep one. Always include `~/.claude/CLAUDE.md`, repo-root `CLAUDE.md`, every `CLAUDE.md` in a directory between the repo root and `~`, repo-root `README.md`, each `~/.claude/rules/*.md` without `paths:`, and each one whose `paths:` glob matches a changed file. If the corpus cannot sit beside the diff in one agent, say so in the report rather than letting an agent sample silently.
 
-## 3. Fan-out
+## 3. Preflight and launch
 
-Launch every firing angle in a single message via the Agent tool with `run_in_background: true`, then invoke `Skill(doc, "branch")` when the docs angle fires; the doc fork runs in the foreground and overlaps the background agents. Wait for all of them before step 4.
+| angle | fires when |
+|---|---|
+| conformance | always |
+| discovery | diff not small |
+| architecture | diff not small |
+| security | always |
+| correctness | always |
+| acceptance | ticket or design `## Invariants` found |
+| reuse | always |
+| simplification | always |
+| efficiency | always |
+| altitude | always |
+| docs | `.ex`/`.exs` in diff |
 
-| angle | fires when | subagent_type, model |
-|---|---|---|
-| conformance | always | review-specialist, sonnet |
-| discovery | diff not small | review-specialist, opus |
-| architecture | diff not small | review-specialist, opus |
-| security | always | review-specialist, opus |
-| correctness | always | review-specialist, opus |
-| acceptance | ticket or plan `## Invariants` found | review-specialist, opus |
-| reuse | always | simplifier, opus |
-| simplification | always | simplifier, opus |
-| efficiency | always | review-specialist, opus |
-| altitude | always | simplifier, opus |
-| docs | `.ex`/`.exs` in diff | doc-writer fork via `/doc branch` |
+The `review-fanout` workflow (`~/.claude/workflows/review-fanout.js`) runs steps 3 to 5 for every angle but docs: it holds each angle's agent, model and scope paragraph, starts the specialists and the tester together, merges the findings, then runs the verifier, the tester's recheck and a fresh verifier's mutation pass. Docs runs here, through `/doc`.
 
-**Every prompt carries**: the review tree's path as the repo to run in, the patch path, its report path `<scratchpad>/review-<angle>.md`, the size and language facts, the plan summary, the ticket file path, the angle's name, and "Answer independently. Do not coordinate." No prompt carries a list of settled or do-not-flag items: a finding a user decision already settles is dropped in step 6, where it is counted. A review-specialist prompt also gets the angle's paragraph from the Angles section at the end of this file as its whole scope and "Scope strictly to lines the diff adds or changes"; a simplifier's angles and scope are its own. Conformance and discovery also get the doc list. The finding format, severity scale, read-only rule, and report return are each agent's own; do not restate them.
-
-**Every prompt returns the same way**: the agent writes its full report to its report path with a Bash redirect (the scratchpad sits under `/private/tmp`, which the hook allows) and returns a short receipt ending in the path: a review-specialist sends the Coverage line (conformance and discovery only) and finding counts by severity, a simplifier its finding count. A background agent's inline result is cut at about 5K characters, so the file is the report and the return is the receipt.
-
-## 4. Gather and dedupe
-
-Read every report file. Merge findings that share file, line, and claim into one, citing every agent that raised it; conformance and discovery, or a simplify lens and correctness, converging from different directions is signal, note it. A cleanup (reuse, simplification, altitude) whose fix conflicts with a correctness or security finding on the same line or mechanism is dropped; the defect wins. Map the doc report: each per-file draft becomes one finding at nit severity (`[docs] path`, one line on what changed, draft attached); each unverifiable claim becomes one finding at info.
-
-## 5. Verify by experiment
-
-**Preflight.** Experiments need a live app, and Tidewave binds to the workspace the session started in (its port expands from that worktree's env), so it only speaks for the session's own tree. Check, in order, before dispatching:
+**Preflight.** Experiments need a live app, and Tidewave binds to the workspace the session started in (its port expands from that worktree's env), so it only speaks for the session's own tree. A workflow takes no input once it runs, so check, in order, before the launch:
 
 1. The review tree is the session's tree: `git rev-parse --show-toplevel` from the session cwd equals the review tree path. A sibling worktree fails this.
 2. Elixir in the diff → Tidewave is loaded (`ToolSearch "select:mcp__tidewave__project_eval"` returns it) and live (`project_eval` of `System.version()` answers).
@@ -85,13 +75,34 @@ Check 2 fails with Tidewave loaded but silent, and `ws status` shows the workspa
 
 Check 2 fails with `ws status` showing the workspace running but the Tidewave tools absent from the session → its MCP connection gave up while the workspace was down (Claude Code retries a dropped server for about 30 seconds, then marks it failed), and only the user can reconnect it.
 
-Any check still failing → ask in prose, one question: which is missing, and the choice between *continue on evidence only* (the verifier and tester are skipped, every finding keeps its desk verdict and the report says so in the Coverage line) and *stop* (you restart the session in the right worktree, then rerun). In the Tidewave case above, offer *reconnect* first: the user runs `/mcp`, reconnects tidewave, and says go; then rerun check 2. A non-Elixir, non-Rails diff skips the preflight.
+Any check still failing → ask in prose, one question: which is missing, and the choice between *continue on evidence only* (launch with `exercise: false`; the verifier and tester are skipped, every finding keeps its desk verdict and the report says so in the Coverage line) and *stop* (you restart the session in the right worktree, then rerun). In the Tidewave case above, offer *reconnect* first: the user runs `/mcp`, reconnects tidewave, and says go; then rerun check 2. A non-Elixir, non-Rails diff skips the preflight.
 
-Dispatch exactly one `verifier` agent with the review tree path and every deduped finding (angle, `path:line`, claim, reasoning), whatever angle raised it. Its experiments, the `static` label, and the rules for probes and state are its own; do not restate them, and do not split the findings across several verifiers. An experiment the orchestrator runs inline counts as none. The step 7 Coverage line carries the verifier's tally.
+**Launch.** Call `Workflow({name: "review-fanout", args})`, with `args` as JSON values, not a string:
 
-**Exercise the diff.** In the same message as the verifier, dispatch the `tester` agent with the review tree path, the patch path, the PR number, the ticket file path, and the plan path when step 2 found them. It builds its own behaviour list from those, runs each line in the live app (UI through the Tidewave browser, backend through `project_eval`), and returns one line per behaviour: `works (ui|eval)`, `broken`, or `untestable (<cause>)`. Every `broken` line becomes a finding, severity by its harm, angle `exercise`, verdict `confirmed`, and goes through step 6 like any other.
+- `tree`, `patch`: the review tree and the patch path
+- `ticket`: the ticket file path or null; `pr`: the PR number or null
+- `item`, `design`: the work item and design paths or null; `step`: the branch's Steps line or null, so agents judge the diff against this branch's part of the item
+- `size`: `"small"` or `"not small"`; `languages`: the changed files' extensions
+- `docs`: the doc list as `[{path, words}]`
+- `angles`: every firing angle except docs
+- `exercise`: `false` only when the user chose evidence only, with `skip_reason`
 
-**Second pass.** Once the verifier and the tester have both returned, a finding the tester saw happen in the app is `confirmed`, citing the tester's line. Then send the same verifier a mutation pass via SendMessage: every finding it left `static` or `untestable`, unfiltered. The verifier, not you, decides which an eval or an edit-and-run settles. In the same message, send the tester every such finding whose claim shows in the app (a page, a count, a refresh). Their new verdicts replace the old ones, and the step 7 Coverage line counts them.
+No arg carries a list of settled or do-not-flag items: a finding a user decision already settles is dropped in step 6, where it is counted. When docs fires, invoke `Skill(doc, "branch")` right after the launch; the doc fork runs in the foreground while the workflow runs in the background. Wait for the workflow's completion before step 4.
+
+## 4. Gather
+
+The completion notification cuts the workflow's `<result>` short. Read the `<output-file>` it names in one `Read` with `limit: 2000` and `allow_large: true` (a bounded read passes the 16KB read gate); its `.result` holds:
+
+- `findings`: merged across angles (same file, line and claim), each with the `angles` that raised it, a `note` where angles converged from different directions (signal: say so in the finding), and its verdict
+- `dropped`: cleanups whose fix conflicted with a correctness or security finding on the same line or mechanism; the defect wins
+- `tester`: the setup line and one line per behaviour, `works` (via `ui` or `eval`), `broken`, or `untestable`; or `blocked` and no lines when it could not reach the app
+- `coverage`: the conformance and discovery doc coverage, `failed_angles`, and the exercise and verdict tallies
+
+A `blocked` tester → ask the user, in one question, for the fix it names; once they say it is done, run the `tester` agent again with the launch's tree, patch, PR, ticket, design, item and step, and take its lines (a second `blocked` → the Coverage line says the change went unexercised, with the cause). Each tester `broken` line becomes a finding, severity by its harm, angle `exercise`, verdict `confirmed`. Map the doc report: each per-file draft becomes one finding at nit severity (`[docs] path`, one line on what changed, draft attached); each unverifiable claim becomes one finding at info. An angle in `failed_angles` returned nothing: name it in the Coverage line.
+
+## 5. Verify by experiment
+
+The workflow already ran it: one verifier over every finding; the tester's recheck of each finding left `static` or `untestable` whose claim shows in the app; then a fresh verifier's mutation pass over what stayed `static` or `untestable`. Each finding carries `verdict`, `cause`, `command`, `output`, and `settled_by` (`verifier`, `tester`, `mutation`); a tester verdict cites what the tester saw. An experiment the orchestrator runs inline counts as none.
 
 ## 6. Skeptic pass
 
@@ -99,10 +110,10 @@ Orchestrator, no extra agents. For each finding, four checks:
 
 - **Mechanical**: the cited file and line exist; the line sits on the right side of the diff (RIGHT for added or modified, LEFT for deleted); the quoted evidence matches the code or rule text.
 - **Reasoning**: the chain from evidence to harm holds with no gap and no "could be exploited if" without a shown path.
-- **Fix coherence**: the fix addresses the claim.
+- **Fix coherence**: the fix addresses the claim and leaves every other caller of the changed code behaving as before (name the caller check that shows it).
 - **Reach and cost**: a caller in this repo produces the triggering input (name the caller check that shows it), and the fix costs less than the harm.
 
-Everything the branch changes is in scope; "pre-existing" applies only to lines outside the diff. A 500 instead of a 4xx on malformed input to an authenticated internal route, a sub-second race, and a guard for an unreachable state fail reach; data-integrity and injection findings keep it. A finding the PR thread already explains or marks WIP is Unlikely, citing the thread; so is one re-raising a decision the user already made (in memory, the plan, or this session), citing where it was made; one an open thread raises cites that thread in its Evidence.
+Everything the branch changes is in scope; "pre-existing" applies only to lines outside the diff. A 500 instead of a 4xx on malformed input to an authenticated internal route, a sub-second race, and a guard for an unreachable state fail reach; data-integrity and injection findings keep it. A finding the PR thread already explains or marks WIP is Unlikely, citing the thread; so is one re-raising a decision the user already made (in memory, the work item's Decisions or Ruled out, or this session), citing where it was made; one an open thread raises cites that thread in its Evidence.
 
 A convention finding cites the pattern in 3–5 sibling files. Where the tree and a guideline's example disagree, the tree wins; a guideline rule the tree already follows is enforced as written.
 
@@ -122,11 +133,11 @@ The verifier's verdict settles the reasoning check: `refuted` is Failed; `confir
 
 ## 7. Report
 
-Open with one Coverage line: docs read, docs skipped with reason, then `changes exercised: N/B` over the tester's behaviours, then the verifier tally over every deduped finding: `tested: N/M`, followed by the M−N not tested, counted by reason as `S static (grep/read only)`, `K desk (no command settles it)`, `J untestable (<cause>)`, or `M desk (verifier skipped: <reason>)`. The counts sum to M. Under it, the tester's lines as a short list: behaviour, then `works via UI`, `works via eval`, `broken → #N`, or `untestable (<cause>)`. Then numbered findings: **Blockers**, **Major**, **Nit**, **Polish**, **Info**, then **Weak** with each gap named, then `_(Unlikely: N, one line each)_` and `_(Failed: N)_`, both printed even at zero. Within a section, order by file path. Omit empty severity sections. Each finding:
+Open with one Coverage line: docs read, docs skipped with reason, then `changes exercised: N/B` over the tester's behaviours plus the `not exercised: <names>` its setup line carries, then the verifier tally over every deduped finding: `tested: N/M`, followed by the M−N not tested, counted by reason as `S static (grep/read only)`, `K desk (no command settles it)`, `J untestable (<cause>)`, or `M desk (verifier skipped: <reason>)`. The counts sum to M. Under it, the tester's lines as a short list: behaviour, then `works via UI`, `works via eval`, `broken → #N`, or `untestable (<cause>)`. Then numbered findings: **Blockers**, **Major**, **Nit**, **Polish**, **Info**, then **Weak** with each gap named, then `_(Unlikely: N, one line each)_` and `_(Failed: N)_`, both printed even at zero. Within a section, order by file path. Omit empty severity sections. Each finding:
 
 - **N. [angle] path:line**: Claim; Evidence; Reasoning (Cost for a cleanup); Fix; verifier verdict and command, or `desk (<why not>)` when no experiment ran.
 
-**Record the run** before printing the report: pipe one tab-separated row per deduped finding, Unlikely and Failed included, to `claude-review-ledger add --tree <review tree>`, plus `--pr <n>` when the scope is a PR. A row is: the report number (`-` for Unlikely and Failed), section (`blocker` `major` `nit` `polish` `info` `weak` `unlikely` `failed`), angle, `path:line`, verdict (`confirmed` `refuted` `static` `desk`, or `untestable (<cause>)` with the verifier's cause), the claim in a few words. The ledger refuses a correctness, security, efficiency, or acceptance row marked `static` or `desk`: send that finding back to the verifier, then record its new verdict. A clean run records too, with nothing on stdin: a reviewer's later comment on it is a miss. Keep the run id it prints for step 8.
+**Record the run** before printing the report: pipe one tab-separated row per deduped finding, Unlikely and Failed included, to `claude-review-ledger add --tree <review tree>`, plus `--pr <n>` when the scope is a PR. A row is: the report number (`-` for Unlikely and Failed), section (`blocker` `major` `nit` `polish` `info` `weak` `unlikely` `failed`), angle, `path:line`, verdict (`confirmed` `refuted` `static` `desk`, or `untestable (<cause>)` with the verifier's cause), the claim in a few words. The ledger refuses a correctness, security, efficiency, or acceptance row marked `static` or `desk`: send those findings to one fresh `verifier` agent, then record their new verdicts. A clean run records too, with nothing on stdin: a reviewer's later comment on it is a miss. Keep the run id it prints for step 8.
 
 Every specialist clean → "No findings", no menu. Once the report is printed, delete the patch and every `review-*.md` in the scratchpad, whichever way the run ends: one `rm -f <scratchpad>/<name>` per path, absolute (a `cd` plus a relative path prompts).
 
@@ -136,24 +147,4 @@ End with one line; the user types the key as the next message (Colemak home row:
 
 > Next: `[t]` apply every Strong and Polish finding · `[n]` apply by number · `[s]` /post-review
 
-Your own diff or PR: `[t]` and `[n]`, no `[s]`. Someone else's PR (author from `gh pr view <pr> --json author -q .author.login` differs from `gh api user -q .login`): `[s]` alone; "apply" is refused there, and its findings get no tickets or follow-up work. On your own branch, real findings outside the reviewed diff go to the branch handover's `## Follow-ups` section, one line each with evidence. On `t` or `n`: apply each chosen finding in the main session from its Fix field, doc drafts included, run the narrowest matching test after each, show one diff at the end, and record the fixes that landed with `claude-review-ledger applied <run id> <n,n,...>`. Skip a fix that would change intended behaviour or reach well outside the reviewed diff, and say which and why instead of arguing with the finding. A typed action word ("apply", "post") picks the matching key where the menu offers it.
-
-## Angles
-
-One paragraph per review-specialist angle: its role and non-scope, pasted into its prompt at step 3. Reuse, simplification, and altitude live in the simplifier agent.
-
-**Conformance**: full diff plus the doc list with word counts; reads every doc on the list; checks the changeset against stated rules and nothing else. Quote the rule verbatim with its source path beside the offending code. Before claiming something is missing from a config file, read that file. Apply a rule only where it governs: a rule about how the agent issues commands does not govern a committed script; look for existing code that contradicts the reading before flagging; when scope is uncertain, say so and lower the severity.
-
-**Discovery**: the doc list as paths, reading what it needs. Its job is what no rule names: a change satisfying one layer of a multi-layer convention but not the others; a new file diverging from the established pattern for its file type (audit siblings to prove the pattern); a rule that plainly does not apply despite matching keywords (say so, cite the precedent); claims checked against the world (does the cited path exist, does the command resolve); anything the docs never anticipated, including a malformed diff.
-
-**Security**: auth, input validation, secrets, injection, authz, SSRF, deserialization, crypto, race conditions on security-relevant paths. Reasoning must describe a concrete attack: input source → vulnerable sink → impact. Non-scope: style, naming, architecture.
-
-**Architecture**: patterns, layering, coupling, abstractions, module boundaries, dependency direction, public API design, structural naming (modules, classes, public functions). Non-scope: line-level bugs, local style.
-
-**Correctness**: edge cases, off-by-one, error handling, nil/empty handling, test gaps, local naming (variables, private functions, locals). Two audits on top: for every line the diff deletes or replaces, name the invariant it enforced and find where the new code re-establishes it (a removed guard, a dropped error path, a narrowed validation, a deleted test is a finding when nothing does); for every changed function, find its callers with `rg -n` and check the change against each call site (new precondition, changed return shape, new exception, ordering dependency) and its callees for a parallel change in the same diff. For every changed public function, find its test: a new branch with none, or a vacuous test, is a finding. A test is vacuous when it would still pass with the change reverted: it only checks "doesn't raise", supplies the value the code should produce, or refutes with no positive twin. An external call inside a transaction (another service's API, an email, an enqueue outside the database) is a finding when a failure after it rolls back the local rows but not the call's effect, or the call's failure aborts local work it doesn't belong to: name the state the two sides disagree on. Efficiency weighs the same call's cost. Non-scope: security, architecture, acceptance criteria.
-
-**Acceptance**: for every acceptance criterion in the ticket, name the diff hunk that fulfils it; missing or partially met criteria are findings. For every reviewer comment on the ticket that raises a concern, check whether the diff addresses or ignores it. When the plan has an `## Invariants` section, every invariant is kept by the diff or its removal is justified in the plan; one silently dropped is a finding. Non-scope: anything the ticket or plan does not mention.
-
-**Efficiency**: wasted work the diff introduces, such as repeated queries or preloads for the same rows, N+1 patterns, independent queries that could be one, list operations on large id lists that a query or subquery would do, `OFFSET` pagination on a large table where a cursor would do, inserts in a loop instead of one multi-row insert, an external call inside a transaction, sequential work that is independent, blocking work added to startup or a hot path, and client events that reach the server more often than the work needs (a keystroke or blur that triggers a LiveView `phx-change` or a request, including an event bubbling up from a nested input to its form). Name the cheaper alternative and the cost as extra round-trips per call or how it scales. Report only what costs a real round-trip or scales with data; skip micro-optimisations.
-
-**Docs**: the doc skill's own `branch` sweep, returned as per-file drafts plus unverifiable claims.
+Your own diff or PR: `[t]` and `[n]`, no `[s]`. Someone else's PR (author from `gh pr view <pr> --json author -q .author.login` differs from `gh api user -q .login`): `[s]` alone; "apply" is refused there, and its findings get no tickets or follow-up work. On your own branch with a work item, real findings outside the reviewed diff go to `<ITEM>/follow-ups.md` beside the item, one line each with evidence. On `t` or `n`: apply each chosen finding in the main session from its Fix field, doc drafts included, run the narrowest matching test after each, show one diff at the end, and record the fixes that landed with `claude-review-ledger applied <run id> <n,n,...>`. Skip a fix that would change intended behaviour or reach well outside the reviewed diff, and say which and why instead of arguing with the finding. A typed action word ("apply", "post") picks the matching key where the menu offers it.

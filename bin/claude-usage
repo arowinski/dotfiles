@@ -161,7 +161,7 @@ def main():
         entry, calls, handovers, compactions = read_transcript(path)
         if not calls:
             continue
-        is_sub = path.parent.name == "subagents"
+        is_sub = "subagents" in path.relative_to(PROJECTS).parts
         kind = "subagents" if is_sub else "interactive" if entry == "cli" else "headless"
         for name, (since, until) in bounds.items():
 

@@ -7,6 +7,7 @@ comments no run raised.
   claude-review-ledger applied RUN N[,N...]
   claude-review-ledger stats [--since DATE] [--until DATE] [--by-effort]
   claude-review-ledger misses [--since DATE]
+  claude-review-ledger runs [--since DATE] [--until DATE]
 
 A row is tab-separated: number (- for a dropped finding), section, angle,
 path[:line], verdict, claim. Sections are the report's: blocker major nit
@@ -17,6 +18,11 @@ security, efficiency, or acceptance finding is refused as static or desk.
 Run inside Claude Code, add also records what each review agent the run
 spawned ran at (effort, model, turns, minutes, input tokens), read from the
 session's subagent transcripts; stats --by-effort compares those levels.
+
+runs reads the transcripts, not the ledger: per /review run (the review skill's
+start to its `claude-review-ledger add`), the main session's calls, cache reads,
+input growth and wall time, whether the tester and a second verifier pass ran,
+and the tokens of every subagent the run started, Agent-tool or workflow.
 """
 
 import argparse
@@ -37,7 +43,7 @@ DROPPED = ("unlikely", "failed")
 VERDICTS = ("confirmed", "refuted", "untestable", "static", "desk")
 # Angles whose findings need a run at every severity (claude/agents/verifier.md)
 MUST_RUN = {"correctness", "security", "efficiency", "acceptance"}
-REVIEW_AGENTS = ("review-specialist", "simplifier", "verifier", "tester")
+REVIEW_AGENTS = ("review-specialist", "simplifier", "verifier", "tester", "tester-pw")
 # A gap this long between an agent's messages is waiting (the verifier idles until
 # its mutation pass, an agent resumed later), not work, and stays out of its minutes.
 IDLE_MINUTES = 10
@@ -128,7 +134,7 @@ def review_agents(session, after):
     A transcript repeats an API message once per content block, so turns and
     tokens count each message id once."""
     kinds = {}
-    for path in PROJECTS.glob(f"*/{session}/subagents/agent-*.jsonl"):
+    for path in PROJECTS.glob(f"*/{session}/subagents/**/agent-*.jsonl"):
         kind, efforts, models, times, seen = None, Counter(), Counter(), [], set()
         fresh = cache_read = 0
         with open(path) as f:
@@ -220,7 +226,7 @@ def finders(angle):
         if a in SIMPLIFIER_ANGLES:
             out.add("simplifier")
         elif a == "exercise":
-            out.add("tester")
+            out.update(("tester", "tester-pw"))
         elif a not in ("docs", "verifier"):
             out.add("review-specialist")
     return out
@@ -365,6 +371,135 @@ def cmd_misses(args):
         print(f"{no_pr} reviewed branch{'es' * (no_pr > 1)} with no PR yet")
 
 
+def call_usage(msg):
+    u = msg.get("usage") or {}
+    read = u.get("cache_read_input_tokens") or 0
+    fresh = (u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0)
+    return fresh, read
+
+
+def review_runs(path):
+    """Each /review run in a main-session transcript, from the review skill's start
+    (a typed /review or a Skill call) to its `claude-review-ledger add`."""
+    runs, cur, seen = [], None, set()
+    with open(path) as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if e.get("isSidechain") or "timestamp" not in e:
+                continue
+            msg = e.get("message") or {}
+            content = msg.get("content")
+            blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+            text = content if isinstance(content, str) else " ".join(b.get("text", "") for b in blocks)
+            uses = [b for b in blocks if b.get("type") == "tool_use"]
+            if cur is None and (
+                e.get("type") == "user" and "<command-name>/review</command-name>" in text
+                or any(b.get("name") == "Skill" and (b.get("input") or {}).get("skill") == "review" for b in uses)
+            ):
+                cur = {"start": local_time(e["timestamp"]), "calls": [], "mode": "agents", "sends": 0}
+            if cur is None:
+                continue
+            if e.get("type") == "assistant" and msg.get("id") not in seen:
+                seen.add(msg.get("id"))
+                cur["calls"].append(call_usage(msg))
+            for b in uses:
+                inp = b.get("input") or {}
+                if b.get("name") == "Workflow" and inp.get("name") == "review-fanout":
+                    cur["mode"] = "workflow"
+                elif b.get("name") == "SendMessage":
+                    cur["sends"] += 1
+                elif b.get("name") == "Bash" and "claude-review-ledger add" in inp.get("command", ""):
+                    cur["end"] = local_time(e["timestamp"])
+                    runs.append(cur)
+                    cur = None
+                    break
+    return runs
+
+
+def session_agents(session_dir):
+    """Every subagent of a session, Agent-tool and workflow alike: first message time,
+    type, label, workflow phase, and fresh and cache-read input tokens."""
+    agents = []
+    for path in session_dir.glob("subagents/**/agent-*.jsonl"):
+        meta_path = path.with_suffix(".meta.json")
+        meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+        first, seen, fresh, read = None, set(), 0, 0
+        with open(path) as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if e.get("type") != "assistant" or "timestamp" not in e:
+                    continue
+                first = first or local_time(e["timestamp"])
+                msg = e.get("message") or {}
+                if msg.get("id") in seen:
+                    continue
+                seen.add(msg.get("id"))
+                f_, r_ = call_usage(msg)
+                fresh += f_
+                read += r_
+        if first:
+            agents.append({"first": first, "type": meta.get("customAgentType") or meta.get("agentType"),
+                           "label": meta.get("description", ""), "phase": meta.get("workflowPhase"),
+                           "fresh": fresh, "read": read})
+    return agents
+
+
+def cmd_runs(args):
+    rows = []
+    for path in sorted(PROJECTS.glob("*/*.jsonl")):
+        if args.since and datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d") < args.since:
+            continue
+        if "claude-review-ledger add" not in path.read_text(errors="replace"):
+            continue
+        runs = [r for r in review_runs(path) if in_window({"at": r["start"].isoformat()}, args.since, args.until)]
+        if not runs:
+            continue
+        agents = session_agents(path.with_suffix(""))
+        for r in runs:
+            mine = [a for a in agents if r["start"] <= a["first"] <= r["end"]]
+            calls = r["calls"]
+            ctx = [f + c for f, c in calls]
+            second = (any(a["phase"] == "Mutation" for a in mine) if r["mode"] == "workflow"
+                      else r["sends"] > 0)
+            rows.append({
+                "session": path.stem[:8], "start": r["start"], "mode": r["mode"],
+                "minutes": (r["end"] - r["start"]).total_seconds() / 60,
+                "calls": len(calls), "cache_read": sum(c for _, c in calls),
+                "growth": (ctx[-1] - ctx[0]) if ctx else 0,
+                "tester": any(a["type"] in ("tester", "tester-pw") for a in mine), "second": second,
+                "agents": len(mine), "agent_fresh": sum(a["fresh"] for a in mine),
+                "agent_read": sum(a["read"] for a in mine),
+            })
+    rows.sort(key=lambda x: x["start"])
+    print(f"{'start':<17}{'session':<10}{'mode':<10}{'min':>6}{'calls':>6}{'readM':>7}{'growK':>7}"
+          f"{'tester':>7}{'2nd':>5}{'agents':>7}{'agFreshK':>9}{'agReadM':>8}")
+    for x in rows:
+        print(f"{x['start']:%Y-%m-%d %H:%M}  {x['session']:<10}{x['mode']:<10}{x['minutes']:>6.0f}{x['calls']:>6}"
+              f"{x['cache_read'] / 1e6:>7.1f}{x['growth'] / 1e3:>7.0f}{'y' if x['tester'] else '-':>7}"
+              f"{'y' if x['second'] else '-':>5}{x['agents']:>7}{x['agent_fresh'] / 1e3:>9.0f}{x['agent_read'] / 1e6:>8.1f}")
+    for mode in ("agents", "workflow"):
+        group = [x for x in rows if x["mode"] == mode]
+        if not group:
+            continue
+
+        def pct(key, q):
+            vals = sorted(x[key] for x in group)
+            return vals[min(len(vals) - 1, int(q * len(vals)))]
+        print(f"{mode}: {len(group)} runs; p50/p90 calls {pct('calls', .5)}/{pct('calls', .9)},"
+              f" cache reads {pct('cache_read', .5) / 1e6:.1f}M/{pct('cache_read', .9) / 1e6:.1f}M,"
+              f" growth {pct('growth', .5) / 1e3:.0f}K/{pct('growth', .9) / 1e3:.0f}K,"
+              f" minutes {pct('minutes', .5):.0f}/{pct('minutes', .9):.0f},"
+              f" agent fresh {pct('agent_fresh', .5) / 1e3:.0f}K/{pct('agent_fresh', .9) / 1e3:.0f}K,"
+              f" agent cache reads {pct('agent_read', .5) / 1e6:.1f}M/{pct('agent_read', .9) / 1e6:.1f}M;"
+              f" tester {sum(x['tester'] for x in group)}/{len(group)}, second pass {sum(x['second'] for x in group)}/{len(group)}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -385,6 +520,10 @@ def main():
     mi = sub.add_parser("misses", help="third-party inline PR comments no run raised")
     mi.add_argument("--since", help="YYYY-MM-DD, inclusive")
     mi.set_defaults(fn=cmd_misses)
+    ru = sub.add_parser("runs", help="per /review run: main-session cost, wall time, tester, second pass, agent tokens")
+    ru.add_argument("--since", help="YYYY-MM-DD, inclusive")
+    ru.add_argument("--until", help="YYYY-MM-DD, inclusive")
+    ru.set_defaults(fn=cmd_runs)
     args = p.parse_args()
     args.fn(args)
 

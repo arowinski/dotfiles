@@ -2,7 +2,8 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "env": {
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods"
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods",
+    "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "12"
   },
   "attribution": {
     "commit": "",
@@ -144,6 +145,7 @@
       "Bash(npm audit:*)",
       "Bash(git worktree list:*)",
       "Skill(*)",
+      "Workflow(review-fanout)",
       "mcp__context7__*",
       "mcp__tidewave__*",
       "mcp__tidewave-web__*",

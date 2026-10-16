@@ -28,6 +28,7 @@ Don't report stats. Find the 2-3 most notable sessions and explain what happened
 - `interactive.share_input_over_200k`, `avg_context_k`, `session_peak_k`: how far sessions run before a handover (the footer gauge turns yellow at 30%, red at 60%, toasts at 70%)
 - `interactive.rebuilds_after_gap`: long sessions resumed after the 1h prompt cache expired, each one rewriting the whole context
 - `interactive.first_call_k_p50`, `subagents.first_call_k`: fixed overhead per session and per agent type (CLAUDE.md, skill and agent listings, `omitClaudeMd`, agent `tools:` lists)
+- `claude-review-ledger runs --since <date>`: per /review run, the main session's calls, cache reads, input growth and minutes, plus tester and second-pass coverage and the run's agent tokens, split by mode (`agents` before the review-fanout workflow, `workflow` after)
 
 **Pending fixes** — every line of `retro-pending.md` whose figure today's data covers gets its figure's two values and a verdict: moved the right way, flat, or worse. Flat or worse is the finding. A line older than 14 days that no figure covered gets a verdict from what the retros since saw, or a reason to wait.
 
