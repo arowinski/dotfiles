@@ -77,7 +77,7 @@ Check 2 fails with `ws status` showing the workspace running but the Tidewave to
 
 Any check still failing → ask in prose, one question: which is missing, and the choice between *continue on evidence only* (launch with `exercise: false`; the verifier and tester are skipped, every finding keeps its desk verdict and the report says so in the Coverage line) and *stop* (you restart the session in the right worktree, then rerun). In the Tidewave case above, offer *reconnect* first: the user runs `/mcp`, reconnects tidewave, and says go; then rerun check 2. A non-Elixir, non-Rails diff skips the preflight.
 
-**Launch.** Call `Workflow({name: "review-fanout", args})`, with `args` as JSON values, not a string:
+**Launch.** Load the tool with `ToolSearch` `select:Workflow` first: the `defer-workflow` mod keeps it out of the tool list and out of the deferred names. Then call `Workflow({name: "review-fanout", args})`, with `args` as JSON values, not a string:
 
 - `tree`, `patch`: the review tree and the patch path
 - `ticket`: the ticket file path or null; `pr`: the PR number or null
