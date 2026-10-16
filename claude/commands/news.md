@@ -1,7 +1,7 @@
 ---
 description: Developer news feed: Elixir/Phoenix + AI first, then Ruby/Rails, security, popular tech
 argument-hint: [topic or empty for general]
-model: haiku
+model: sonnet
 effort: high
 context: fork
 disable-model-invocation: true
@@ -11,7 +11,7 @@ News feed for a senior developer working with AI agents and developer tooling. W
 
 ## Steps
 
-1. **Window.** `grep -m1 '^## ' ~/.claude/news-history.md` prints the last run's date. The window runs from that date (inclusive) to today; with no history file, the last 7 days. A candidate is an item dated inside the window, or a support end from the endoflife.date line (it prints only the next 30 days). Search engines return stale pages, so a result counts only once you have its date.
+1. **Window.** `grep -m1 '^## ' ~/.claude/news-history.md` prints the last run's date. The window runs from that date (inclusive) to today; with no history file, the last 7 days. A candidate is an item dated inside the window, a support end from the endoflife.date line (it prints only the next 30 days), or any story on the HN or Lobsters list whatever its date, since a story can reach the front page days after it was posted and fall between two runs' windows; step 3 drops the ones already logged. Search engines return stale pages, so a result counts only once you have its date.
 
 2. **Collect.** In one parallel batch, run each command below as its own Bash call, copied exactly:
 
@@ -38,7 +38,7 @@ News feed for a senior developer working with AI agents and developer tooling. W
 4. **Read in full.** A summary comes from the source, never from a title or version number. For each remaining candidate:
    - GitHub release: `gh api repos/<owner>/<repo>/releases/tags/<tag> --jq .body`, the whole body. Hex packages publish notes on the GitHub tag `v<version>`.
    - CVE or GHSA: `gh api repos/<owner>/<repo>/security-advisories/<GHSA-id> --jq '"\(.severity)\t\(.summary)"'`, and put the severity in the summary.
-   - Aggregator or elixirstatus story: WebFetch the link.
+   - Aggregator or elixirstatus story: WebFetch the link. If the fetch fails or comes back truncated, find another outlet for the same story (`curl -s 'https://hn.algolia.com/api/v1/search?query=<headline words>&tags=story'`) and read that before dropping it.
 
 5. **Pick.** Apply the tier rules below. Up to 10 items, ordered by tier. On a quiet day the list is shorter: three solid items beat ten padded ones. At equal substance, the higher tier wins.
 
