@@ -37,7 +37,7 @@ An explicit PR number or URL in the request overrides this: edit that one.
 ### Step 3: Check for PR template
 
 1. Check `.github/pull_request_template.md` (or `PULL_REQUEST_TEMPLATE.md`) from repo root; use `git rev-parse --show-toplevel`, don't rely on cwd.
-2. Found? Adapt: fill sections tersely, delete sections that don't apply (e.g. UI sections with no frontend changes).
+2. Found? Fill each section with its share of the body: the problem and why in the motivation/context section, the approach and its decisions in the changes section (one bullet per behaviour change, not per file). Delete only a section with nothing true to say (e.g. Visual QA with no frontend changes).
 
 ### Step 4: Generate title and body
 
@@ -66,14 +66,20 @@ An explicit PR number or URL in the request overrides this: edit that one.
 
    Example:
    - Not: "This PR adds FooWorker, updates the schema, refactors bar.ex, and adds tests."
-   - Yes: "Events stuck in the outbox after deploys because the drain job died with the pod. This moves draining to FooWorker (Oban, unique per aggregate) so retries survive restarts. Schema change is additive; safe to roll back."
+   - Yes, the problem and the approach as separate blocks:
+
+     ```markdown
+     Events stuck in the outbox after deploys because the drain job died with the pod.
+
+     This moves draining to `FooWorker` (Oban, unique per aggregate), so retries survive restarts. The schema change is additive; safe to roll back.
+     ```
 
    Form:
    - Default ~100 words; exceed only for breaking changes, migration notes, or the reading guide
    - Bullets only when 3+ of the facts above exist; otherwise prose
    - Third person, present tense ("This adds...", not "I added...")
    - Backticks for code refs
-   - Don't hard-wrap: GitHub renders single newlines as breaks. One paragraph = one line.
+   - One block per role: the problem, the approach, the decisions list. One paragraph = one line (GitHub renders a single newline as a break), and a blank line between every two blocks (paragraphs, lists, headings, images); adjacent lines render as one wall.
    - Jira fetched? Don't restate the ticket; the link carries it. Describe what the diff actually did and why, not what the ticket assumed would be done: when the implementation diverged from the ticket's planned approach or ACs, the body follows the diff, not the ticket.
 
 ### Step 5: Interactive confirmation (REQUIRED, DO NOT SKIP)
