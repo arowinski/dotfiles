@@ -56,7 +56,7 @@ Stop there. The verdict is the deliverable. Submit only when the user's whole re
 
 Settle inline the comments whose text is its own evidence: typo, naming, wording. Send the rest to one `review-specialist` agent. Its prompt carries the repo path, the PR base and head, and per comment its bucket, author, `path:line`, full text, `at=` timestamp, and any replies, plus this angle:
 
-"Verification of PR review comments at the current head. Return one verdict per comment you were given, in place of the findings format: a comment the reviewer got wrong carries its evidence too, since that evidence is the push-back. Actionable: is the reviewer's claim true (right, partly right, or wrong). Already-fixed: does the change since `at=` answer the concern (addressed, partly, or not). Already-replied: does the reply's reasoning hold (holds or not). Read the cited code, its callers, and the history of the lines; for a claim about a project rule, or before running a command, read the `CLAUDE.md` files from the repo root up to `~` (you start without them). Settle a runtime claim with a read-only command (test, eval) rather than by reading. Evidence per verdict: `path:line`, or the command and its output. Non-scope: defects no comment raises."
+"Verification of PR review comments at the current head. Return one verdict per comment you were given, in place of the findings format: a comment the reviewer got wrong carries its evidence too, since that evidence is the push-back. Actionable: is the reviewer's claim true (right, partly right, or wrong), and for one that holds, does a caller in this repo produce the input that triggers it (name the caller check) and what would the fix add. Already-fixed: does the change since `at=` answer the concern (addressed, partly, or not). Already-replied: does the reply's reasoning hold (holds or not). Read the cited code, its callers, and the history of the lines; for a claim about a project rule, or before running a command, read the `CLAUDE.md` files from the repo root up to `~` (you start without them). Settle a runtime claim with a read-only command (test, eval) rather than by reading. Evidence per verdict: `path:line`, or the command and its output. Non-scope: defects no comment raises."
 
 Done when every non-stale comment has a verdict with evidence. Already-fixed that's addressed and already-replied that holds count as handled; the rest go to step 4 as actionable.
 
@@ -64,8 +64,8 @@ Done when every non-stale comment has a verdict with evidence. Already-fixed tha
 
 First read the branch's work item (`work-item <branch>`; only its exit 0 names one): its Decisions, its Ruled out, and the design its Steps line links. A fix those rule out is not an option, and a reviewer asking for a ruled-out approach gets a push back citing the item. Then, per actionable comment, pick one:
 
-- **Fix**: reviewer is right; apply a code change
-- **Push back**: reviewer is wrong or missing context; needs a reply explaining. Its reasoning cites evidence: a run (eval, test, schema dump) for a runtime claim, the `path:line` read otherwise
+- **Fix**: reviewer is right, and a caller reaches the case or the fix is a few lines that leave the code plainly better; apply a code change
+- **Push back**: reviewer is wrong or missing context, or right about a case no caller reaches where the fix only adds code for it (a guard for a state nothing produces); needs a reply explaining. Its reasoning cites evidence: a run (eval, test, schema dump) for a runtime claim, the `path:line` read otherwise
 - **Clarify**: comment is ambiguous; needs a question back to the reviewer
 
 Only **Fix** produces action in this skill.
