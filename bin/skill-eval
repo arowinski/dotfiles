@@ -39,6 +39,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 PLUGIN_GLOB = str(
@@ -482,8 +483,13 @@ def cmd_ab(args):
                     # being measured dies with the work dir.
                     files = capture_artifacts(
                         work, workdir / "artifacts" / ("%s-%s-%d" % (arm, case["id"], n)))
+                    # A commit-making skill's output is history, which dies with
+                    # the work dir like any file would.
+                    log = subprocess.run(["git", "-C", str(work), "log", "-8", "--format=%h %s%n%b"],
+                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+                                         ).stdout.decode(errors="replace")
                     results.setdefault(case["id"], {}).setdefault(arm, []).append(
-                        {"text": text, "skills": skills, "files": files})
+                        {"text": text, "skills": skills, "files": files, "log": log})
                     shutil.rmtree(str(work), ignore_errors=True)
     finally:
         shutil.copy(str(new_arm), str(skill_md))
