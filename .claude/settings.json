@@ -8,6 +8,7 @@
       "WebFetch(domain:news.ycombinator.com)"
     ]
   },
+  "claudeMdExcludes": ["/Users/adam/Dev/dotfiles/claude/CLAUDE.md"],
   "skillOverrides": {
     "optimize-skill": "on",
     "claude-api": "on",

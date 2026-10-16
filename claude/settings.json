@@ -172,6 +172,8 @@
     ],
     "deny": [
       "Artifact",
+      "Agent(Plan)",
+      "Agent(statusline-setup)",
       "Read(~/gat/gat-local/*.env)",
       "Read(~/gat/gat-local/.env*)",
       "Read(~/.ssh/**)",
@@ -233,6 +235,7 @@
     "defaultMode": "auto"
   },
   "model": "opus[1m]",
+  "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "dataviz": "user-invocable-only",
     "code-review": "user-invocable-only",
@@ -244,8 +247,14 @@
     "init": "user-invocable-only",
     "simplify": "user-invocable-only",
     "artifact-capabilities": "user-invocable-only",
+    "artifact-design": "name-only",
+    "artifact-diagramming": "name-only",
     "update-config": "off",
     "nag": "name-only",
+    "loop": "name-only",
+    "workflow-authoring": "name-only",
+    "review-fanout": "name-only",
+    "debate": "name-only",
     "anthropic-skills:skill-creator": "off",
     "anthropic-skills:built-in-browser": "off",
     "anthropic-skills:chrome-browser": "off",
@@ -360,7 +369,6 @@
   "feedbackSurveyRate": 0,
   "feedbackDrafts": "off",
   "spinnerTipsEnabled": false,
-  "disableClaudeAiConnectors": true,
   "alwaysThinkingEnabled": true,
   "modelSettings": {
     "claude-opus-5-5": {
