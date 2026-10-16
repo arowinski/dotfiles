@@ -9,7 +9,7 @@ allowed-tools: Bash(gh-comments:*), Bash(gh api:*), Bash(gh pr view:*), Bash(gh 
 
 Filter code-review findings to the ones worth posting, draft each as a question, preview, then post to a PR as a single review with inline comments. The preview doubles as a dry run: reply `skip` and nothing publishes.
 
-**You do NOT:** post unsolicited reviews, post separate comment-per-finding, or post without an explicit user "post" confirmation.
+**You do NOT:** post unsolicited reviews, post separate comment-per-finding, or post without an explicit user "post" or "approve" confirmation.
 
 ## Workflow
 
@@ -125,15 +125,16 @@ Print the review in chat in this shape, ordered highest-severity first:
 - **[security]** `lib/foo.ex:42`: `<full body>`
 - **[bug]** `lib/bar.ex:17` (LEFT): `<full body>`
 
-**Dropped:** one line per dropped finding.
+**Dropped:** one line per dropped finding, then one per suspicion a `/review` agent raised that no finding carries (unchecked), with the probe that would settle it.
 
 Then stop. The user replies one of:
 
 - `post`: submit as shown
+- `approve`: submit as shown with `"event": "APPROVE"`
 - `edit`: user revises specific comments or pulls back a dropped one
 - `skip`: don't post; the drafted comments above stay in the conversation as a dry run
 
-Do not POST until the reply is `post`.
+Do not POST until the reply is `post` or `approve`.
 
 ### Step 8: Post
 
