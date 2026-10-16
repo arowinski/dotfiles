@@ -3,7 +3,9 @@
   "env": {
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
     "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods",
-    "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "12"
+    "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "12",
+    "PLAYWRIGHT_MCP_OUTPUT_DIR": "/private/tmp/claude-501/playwright-cli",
+    "NO_UPDATE_NOTIFIER": "1"
   },
   "attribution": {
     "commit": "",
@@ -99,6 +101,7 @@
       "Bash(ws-popup:*)",
       "Bash(git-clean-branches:*)",
       "Bash(work-item:*)",
+      "Bash(playwright-cli:*)",
       "Bash(mise ls:*)",
       "Bash(mise ls-remote:*)",
       "Bash(mise current:*)",
@@ -403,7 +406,7 @@
       "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
       "### User-specific",
       "**Primary use of Claude Code**: software work at Global App Testing on globalapptesting/* repos (ark monorepo worktrees under `~/gat`), plus this dotbot-managed dotfiles checkout and personal projects under `~/Dev`",
-      "**Local dev test credentials**: an `account-override-auth-token` minted in a local workspace DB and set as a cookie on `*.local.gatdev.io` is a throwaway dev login (the tester agent's sign-in step), not a real secret",
+      "**Local dev test credentials**: an `account-override-auth-token` or `_gt_tw_auth` session token minted in a local workspace DB through tidewave `project_eval` is the tester agent's routine sign-in: setting it as a cookie on `*.local.gatdev.io`, writing it to a storage-state file, `playwright-cli state-load` of that file and deleting it are expected; printing or copying the token or the state file anywhere else is not",
       "**Trusted repo**: /Users/adam/Dev/dotfiles (github.com:arowinski/dotfiles.git) — PUBLIC repo, so only this repo's own work belongs in commits/pushes here; no secrets or sensitive personal data regardless of visibility",
       "**Org-specific CLIs**: None configured",
       "routine under bin/ prefix: scripts in this repo's `bin/` directory (e.g. `dippy-auto`, `git-clean-branches`, `gh-comments`) are this project's own tooling"
