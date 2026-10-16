@@ -64,7 +64,7 @@ Done when every non-stale comment has a verdict with evidence. Already-fixed tha
 
 ### 4. Categorize the action
 
-Per actionable comment, pick one:
+First read the branch's work item (`work-item <branch>`; only its exit 0 names one): its Decisions, its Ruled out, and the design its Steps line links. A fix those rule out is not an option, and a reviewer asking for a ruled-out approach gets a push back citing the item. Then, per actionable comment, pick one:
 
 - **Fix**: reviewer is right; apply a code change
 - **Push back**: reviewer is wrong or missing context; needs a reply explaining. Its reasoning cites evidence: a run (eval, test, schema dump) for a runtime claim, the `path:line` read otherwise

@@ -1,0 +1,57 @@
+#!/bin/bash
+#
+# work-item — print the work item file for a branch.
+#
+# Work items live in <git-common-dir>/claude/work/<ITEM>.md, shared by every
+# worktree. A branch whose name starts with a ticket ID (eng-1480-wizard)
+# belongs to that ticket's item; any other branch belongs to the item whose
+# Steps list it as "- <branch>: ...".
+#
+#   work-item              # the current branch's item
+#   work-item <branch>
+#
+# Exit 0: one item, its path on stdout.
+# Exit 1: none. A branch that looks like a ticket ID gets the path its item would
+#         take (the caller confirms the ticket exists); main, master, a detached
+#         HEAD or no repo print nothing.
+# Exit 2: several items list the branch; prints each.
+#
+set -euo pipefail
+
+branch=${1:-$(git branch --show-current 2>/dev/null || true)}
+common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 1
+[[ -n $branch && $branch != main && $branch != master ]] || exit 1
+dir="$common/claude/work"
+
+ticket=""
+if [[ $branch =~ ^([A-Za-z]+-[0-9]+) ]]; then
+  ticket=$(tr '[:lower:]' '[:upper:]' <<<"${BASH_REMATCH[1]}")
+  if [[ -f $dir/$ticket.md ]]; then
+    echo "$dir/$ticket.md"
+    exit 0
+  fi
+fi
+
+# Backticks around the branch and trailing spaces on the heading are how a hand-
+# or model-written line drifts from the format; neither should hide the branch.
+matches=()
+if [[ -d $dir ]]; then
+  while IFS= read -r file; do
+    matches+=("$file")
+  done < <(find "$dir" -maxdepth 1 -name '*.md' -exec awk -v p="- $branch:" '
+    /^## / { heading = $0; sub(/[ \t]+$/, "", heading); steps = (heading == "## Steps") }
+    steps { line = $0; gsub(/`/, "", line); if (index(line, p) == 1) { print FILENAME; exit } }
+  ' {} \;)
+fi
+
+case ${#matches[@]} in
+  1) echo "${matches[0]}" ;;
+  0)
+    [[ -n $ticket ]] && echo "$dir/$ticket.md"
+    exit 1
+    ;;
+  *)
+    printf '%s\n' "${matches[@]}"
+    exit 2
+    ;;
+esac

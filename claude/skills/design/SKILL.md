@@ -1,15 +1,15 @@
 ---
 name: design
 description: Plan how to build a change before building it: "design/plan/scope this", "how should we approach/tackle X", "which way should we go, A or B?", "what would change if we moved X", or a Jira URL to work from.
-allowed-tools: Bash(git:*), Bash(mkdir:*), Read, Agent, Write, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
+allowed-tools: Bash(git:*), Bash(mkdir:*), Bash(work-item:*), Read, Agent, Write, Edit, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
 argument-hint: [Jira URL, description, or empty]
 ---
 
 # Design
 
-Produce a one-page plan for a feature or change. Three architect agents design under opposing constraints; this skill orchestrates input, branch setup, the comparison, and the plan artifact.
+Produce a one-page design for a feature or change. Three architect agents design under opposing constraints; this skill orchestrates input, branch setup, the comparison, and the design file. The design sits beside the branch's work item; [`../handover/work-item.md`](../handover/work-item.md) has the item's path, how to find or create it, and its format.
 
-**You do NOT:** create branches without asking, commit anything, push, or hand off to an implementation skill. The user reads the plan and starts implementing.
+**You do NOT:** create branches without asking, commit anything, push, or hand off to an implementation skill. The user reads the design and starts implementing.
 
 ## Workflow
 
@@ -55,7 +55,7 @@ Design it twice, then once more: the first idea is rarely the best, and one agen
 Each prompt must include:
 
 - Full task description (and Jira details if any: title, description, AC verbatim)
-- **Decisions already made**: every choice the user stated in this conversation, the plan file's `## Decisions` section (written by /nag), the ticket, or project memory (storage location, module placement, naming, what stays as is). Quote each in one line. The architect must not propose their opposite; a plan that contradicts one is rejected at self-review.
+- **Decisions already made**: every choice the user stated in this conversation, the work item's `## Decisions` and `## Ruled out` (`work-item`), the ticket, or project memory (storage location, module placement, naming, what stays as is). Quote each in one line, a Ruled out entry as the option not to propose. The architect must not propose their opposite; a design that contradicts one is rejected at self-review.
 - Current branch
 - **Invariants** from step 4, when it ran: "Every kept invariant holds after the change; name where the design re-establishes each."
 - Its constraint, then: "Design under this constraint only; two other designs run in parallel and the comparison happens upstream."
@@ -67,7 +67,7 @@ Wait for all three. If any reports a blocker (missing info, broken assumption), 
 
 ### 6. Compare, pick, self-review
 
-Contrast the three by **depth** (behaviour a caller gets per unit of interface learned), **locality** (where change and future bugs concentrate), and **change size**. Pick one, or a hybrid when parts combine cleanly. Be opinionated: the plan carries one approach. The two not chosen become the Alternatives considered, with the real reason each lost.
+Contrast the three by **depth** (behaviour a caller gets per unit of interface learned), **locality** (where change and future bugs concentrate), and **change size**. Pick one, or a hybrid when parts combine cleanly. Be opinionated: the design carries one approach. The two not chosen go to the item's Ruled out, with the real reason each lost.
 
 Then scan the chosen design for:
 
@@ -79,28 +79,25 @@ Then scan the chosen design for:
 
 Fix these inline before showing the user. Don't punt them downstream.
 
-### 7. Write plan file
+### 7. Write the design and the item
 
-Compute path: `<git-common-dir>/claude/plans/<branch-name>.md` where `<git-common-dir>` comes from `git rev-parse --git-common-dir`.
+`work-item`, then find, create or join the item and add this branch's Steps line as `work-item.md` says; the ticket fetched in step 1 is the one to check. Then edit the item: this branch's Steps line gains `design: <branch>.md`, the two designs not chosen go to Ruled out, and the open questions go to Open questions.
 
-`mkdir -p` the parent directory. The file has a title, optional Jira link, and these sections in this order:
+The design goes to `<ITEM>/<branch>.md` beside the item (`mkdir -p` the folder). It has these sections in this order:
 
-- **Title** (H1): task title or Jira ticket ID
-- **Jira link** (if applicable): one line below the title
-- **## Goal**: what we're trying to achieve, one paragraph
+- **Title** (H1): task title or Jira ticket ID, and the branch
+- **## Goal**: what this branch achieves, one paragraph
 - **## Approach**: high-level strategy, 3-7 sentences, including the why
 - **## Invariants** (reworks only): one line per kept invariant: the guarantee, enforcing `path:line`, test or `untested`
 - **## Files**: one line per file to create or modify: `` `path`: what changes · MIRROR: `path:line` (what to copy) · VALIDATE: `<command>` ``. The pattern sits on the file it applies to, so the implementer meets it at the moment of the edit. Characterization tests for `untested` invariants come first.
 - **## Risks**: what could break, edge cases, assumptions, things to watch
-- **## Alternatives considered**: the two designs not chosen, one sentence each on their shape and why the chosen one beats them
-- **## Open questions**: anything that needs user input, a spike, or that no architect could resolve
 
 For Jira tasks, include the ticket's verbatim description and AC near the top so context survives session compression.
 
 ### 8. Present
 
-Show the plan content. End with:
+Show the design, then the lines it added to the item's Ruled out and Open questions. End with:
 
-> Plan saved at `<path>`. Ready to implement when you are.
+> Design saved at `<design path>`, work item `<item path>`. Ready to implement when you are.
 
 No commit. No chain handoff.

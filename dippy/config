@@ -191,6 +191,7 @@ allow docker logs
 allow ws
 allow ws-popup
 allow git-clean-branches
+allow work-item
 allow mise ls
 allow mise ls-remote
 allow mise current

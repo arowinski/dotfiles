@@ -1,7 +1,7 @@
 ---
 name: nag
-description: Interview the user about a plan, decision, or idea until nothing that changes the build is left undecided, then write the decisions to the plan file. Use on "nag me", "grill me", "interview me about X", "poke holes in this", "stress-test my thinking", "what am I missing", "question me before we build", including a plan laid out right in the message; a leading `one` asks one question at a time. Not for a question that has an answer (answer it), not for researching how to build (design), and not on a plan the user already called final.
-allowed-tools: Bash(git rev-parse:*), Bash(git branch:*), Bash(mkdir:*), Read, Write, Edit, Agent
+description: Interview the user about a plan, decision, or idea until nothing that changes the build is left undecided, then write the decisions to the work item. Use on "nag me", "grill me", "interview me about X", "poke holes in this", "stress-test my thinking", "what am I missing", "question me before we build", including a plan laid out right in the message; a leading `one` asks one question at a time. Not for a question that has an answer (answer it), not for researching how to build (design), and not on a plan the user already called final.
+allowed-tools: Bash(git rev-parse:*), Bash(git branch:*), Bash(mkdir:*), Bash(work-item:*), Read, Write, Edit, Agent, mcp__atlassian__getJiraIssue
 argument-hint: [one] <plan, decision, or idea to be questioned about>
 ---
 
@@ -16,6 +16,8 @@ Interview the user until you share one understanding of what gets built. Map the
 Work in **rounds**. The **frontier** is every decision whose prerequisites are settled: the questions you can ask now without guessing at answers you haven't heard. Ask the whole frontier in one round, numbered, each with your recommended answer, then wait. A question whose answer depends on another question still open in this round belongs to the next round.
 
 Each answer reshapes the tree: settled decisions push the frontier outward and unblock what depended on them. Recompute and ask the next round.
+
+Before round 1, run `work-item`; on exit 0, read the item's `## Decisions` and `## Ruled out`: they are settled before the session starts, so never ask them again. Any other exit means nothing is settled yet; the item gets created at the finish. [`../handover/work-item.md`](../handover/work-item.md) has the item's path, how to find or create it, its format, and the rules for writing to it.
 
 **One at a time.** When the argument starts with `one`, a round is a single question: the frontier decision the most others hang off, asked alone, in the same format as a round of one. The rest of the frontier waits for the answer. Assumptions accumulate and print once, at the finish, instead of after every question.
 
@@ -47,7 +49,7 @@ Recommended: <answer, one line of why>
 
 The session is done when the frontier is empty. Then:
 
-1. Write the decisions to `<git-common-dir>/claude/plans/<branch>.md` (`git rev-parse --git-common-dir`; `mkdir -p` the parent). Add or replace a `## Decisions` section: one line per settled decision, assumptions included, each stated as a fact ("Targeting lives in tags, not a join table"). If the file doesn't exist, create it with a title and that section; `/design` fills the rest.
-2. Show the block and stop:
+1. Write the decisions to the work item (find, create or join it as `work-item.md` says). One line per settled decision under `## Decisions`, each stated as a fact ("Targeting lives in tags, not a join table") with `(user, MM-DD)`, or `(assumed, MM-DD)` for an assumption. Options the user rejected go to `## Ruled out` with the reason.
+2. Show the lines you wrote and stop:
 
 > Decisions saved at `<path>`. Confirm they match your understanding before /design or building.
