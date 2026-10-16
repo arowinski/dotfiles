@@ -64,7 +64,7 @@ while IFS= read -r b; do
   [ -z "$b" ] && continue
   protected "$b" && continue
   merged+=("$b")
-done < <(git branch --merged "$main" --format='%(refname:short)')
+done < <(git for-each-ref --merged "$main" --format='%(refname:short)' refs/heads)
 
 # Upstream deleted on origin after `fetch --prune` — the squash/rebase-merge case.
 gone=()
@@ -73,7 +73,7 @@ while IFS= read -r b; do
   protected "$b" && continue
   printf '%s\n' "${merged[@]:-}" | grep -qxF "$b" && continue
   gone+=("$b")
-done < <(git branch --format='%(refname:short) %(upstream:track)' | awk '$2 == "[gone]" {print $1}')
+done < <(git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads | awk '$2 == "[gone]" {print $1}')
 
 not_mine=()
 if ! $merged_only; then
@@ -84,7 +84,7 @@ if ! $merged_only; then
     printf '%s\n' "${merged[@]:-}" "${gone[@]:-}" | grep -qxF "$b" && continue
     author="$(git log -1 --format='%ae' "$b")"
     [ "$author" != "$me" ] && not_mine+=("$b")
-  done < <(git branch --format='%(refname:short)')
+  done < <(git for-each-ref --format='%(refname:short)' refs/heads)
 fi
 
 if [ ${#merged[@]} -eq 0 ] && [ ${#gone[@]} -eq 0 ] && [ ${#not_mine[@]} -eq 0 ]; then
@@ -122,6 +122,6 @@ if ! $assume_yes; then
   case "$reply" in y|Y|yes|YES) ;; *) echo "aborted"; exit 0 ;; esac
 fi
 
-for b in "${merged[@]:-}"; do [ -n "$b" ] && git branch -d "$b"; done
-for b in "${gone[@]:-}"; do [ -n "$b" ] && git branch -D "$b"; done
-for b in "${not_mine[@]:-}"; do [ -n "$b" ] && git branch -D "$b"; done
+for b in "${merged[@]:-}"; do if [ -n "$b" ]; then git branch -d "$b"; fi; done
+for b in "${gone[@]:-}"; do if [ -n "$b" ]; then git branch -D "$b"; fi; done
+for b in "${not_mine[@]:-}"; do if [ -n "$b" ]; then git branch -D "$b"; fi; done
