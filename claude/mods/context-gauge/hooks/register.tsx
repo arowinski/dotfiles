@@ -2,13 +2,21 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 const WARN_AT = 70
-const YELLOW_FROM = 30
-const RED_FROM = 60
-// Terminals have no named orange, so xhigh's is the 256-color palette's 208.
-const EFFORT_COLORS: Record<string, string> = { medium: 'green', high: 'yellow', xhigh: '#ff8700' }
 
 const percent = atom({ plugin: 'context-gauge', key: 'percent' } as const, null)
 const effort = atom({ plugin: 'context-gauge', key: 'effort' } as const, null)
+const item = atom({ plugin: 'context-gauge', key: 'item' } as const, null)
+
+// The work item the session's branch belongs to, by the same lookup the skills use;
+// none outside a repo, on a branch with no item, or when several items list it.
+async function refreshItem($: EngineInterface) {
+  const found = await $.process.run(['work-item']).then(
+    ({ exitCode, stdout }) => (exitCode === 0 ? stdout.trim().replace(/^.*\//, '').replace(/\.md$/, '') : null),
+    () => null,
+  )
+
+  await update($, item, () => found)
+}
 
 // Stores the fill for the footer label and toasts on crossing WARN_AT; returns
 // whether the context is past it, so the caller toasts once per crossing.
@@ -31,6 +39,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     hasWarned = await refresh($, hasWarned)
+    await refreshItem($)
 
     return result
   })
@@ -42,9 +51,12 @@ export const register: Register = on => {
     return result
   })
 
+  // A branch switch or a new item lands mid-turn by Bash, Write or Edit; once
+  // per turn keeps the lookup off every tool call.
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     hasWarned = await refresh($, hasWarned)
+    await refreshItem($)
 
     return result
   })
@@ -67,45 +79,20 @@ export const register: Register = on => {
   })
 
   // Tails the hint line: the footer's right side holds the effort indicator,
-  // and a mode label there wraps to a row of its own. The engine's `tail` is
-  // always dim, so from YELLOW_FROM, or with an effort that has a color, the
-  // hook draws the hint text itself; the engine's pills around it stay its own.
+  // and a mode label there wraps to a row of its own. The tail is always dim,
+  // but drawing the line itself from `hint`, plain text, would drop the engine's
+  // live pills, the PR link among them.
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
     const now = await read($, percent)
     const level = await read($, effort)
+    const id = await read($, item)
 
     if (now === null) {
       return next(e)
     }
 
-    const levelColor = typeof level === 'string' ? EFFORT_COLORS[level] : undefined
+    const tail = [`◔ ${now}%`, level, id].filter(part => part !== null).join(' · ')
 
-    if (now < YELLOW_FROM && levelColor === undefined) {
-      const after = level === null ? '' : ` · ${level}`
-
-      return next({ ...e, props: { ...e.props, tail: `◔ ${now}%${after}` } })
-    }
-
-    const { Text } = $.ui.resolve(e)
-    const gauge =
-      now < YELLOW_FROM ? `◔ ${now}%` : <Text color={now >= RED_FROM ? 'red' : 'yellow'}>{`◔ ${now}%`}</Text>
-
-    if (level === null) {
-      return (
-        <Text dimColor>
-          {`${e.props.hint} · `}
-          {gauge}
-        </Text>
-      )
-    }
-
-    return (
-      <Text dimColor>
-        {`${e.props.hint} · `}
-        {gauge}
-        {' · '}
-        {levelColor === undefined ? `${level}` : <Text color={levelColor}>{`${level}`}</Text>}
-      </Text>
-    )
+    return next({ ...e, props: { ...e.props, tail } })
   })
 }

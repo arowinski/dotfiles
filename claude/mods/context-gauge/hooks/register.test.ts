@@ -14,8 +14,15 @@ const harness = (on: On) => {
     percent: 10,
     tail: undefined as string | undefined,
     toasts: [] as string[],
+    workItem: { exitCode: 1, stdout: '' },
   }
   on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('process.run', ($, e) => {
+    expect(e.argv).toEqual(['work-item'])
+
+    return { value: { ...seen.workItem, stderr: '' } }
+  })
+  on('turn.complete', () => ({ text: '' }))
   on('session.usage', () => ({ value: usageAt(seen.percent) }))
   on('ui.toast', ($, e) => {
     seen.toasts.push(e.text)
@@ -57,42 +64,8 @@ test('tails the hint line with the context fill, keeping the engine line', async
   const drawn = await drawHint($)
 
   expect(seen.tail).toEqual('◔ 10%')
-  expect(drawn).toEqual(ENGINE_LINE)
+  expect(drawn).toEqual(expect.objectContaining(ENGINE_LINE))
 })
-
-test('just under 30% stays dim on the engine tail', async ($, on) => {
-  const seen = harness(on)
-
-  seen.percent = 29
-  await start($)
-  const drawn = await drawHint($)
-
-  expect(seen.tail).toEqual('◔ 29%')
-  expect(drawn).toEqual(ENGINE_LINE)
-})
-
-for (const [percent, color] of [
-  [30, 'yellow'],
-  [59, 'yellow'],
-  [60, 'red'],
-] as const) {
-  test(`at ${percent}% draws the hint itself with the gauge in ${color}`, async ($, on) => {
-    const seen = harness(on)
-
-    seen.percent = percent
-    await start($)
-    const drawn = await drawHint($)
-
-    expect(seen.tail).toBeUndefined()
-    expect(drawn).toEqual(
-      expect.objectContaining({
-        type: 'Text',
-        props: { dimColor: true },
-        children: ['auto mode on · ', expect.objectContaining({ type: 'Text', props: { color }, children: [`◔ ${percent}%`] })],
-      }),
-    )
-  })
-}
 
 test('leaves the hint line alone before the first reading', async ($, on) => {
   const seen = harness(on)
@@ -100,42 +73,19 @@ test('leaves the hint line alone before the first reading', async ($, on) => {
   const drawn = await drawHint($)
 
   expect(seen.tail).toBeUndefined()
-  expect(drawn).toEqual(ENGINE_LINE)
+  expect(drawn).toEqual(expect.objectContaining(ENGINE_LINE))
 })
 
-const withEffort = (gauge: unknown, level: string, color: string) =>
-  expect.objectContaining({
-    type: 'Text',
-    props: { dimColor: true },
-    children: ['auto mode on · ', gauge, ' · ', expect.objectContaining({ type: 'Text', props: { color }, children: [level] })],
-  })
-
-for (const [level, color] of [
-  ['medium', 'green'],
-  ['high', 'yellow'],
-  ['xhigh', '#ff8700'],
-] as const) {
-  test(`draws ${level} effort after the dim fill in ${color}`, async ($, on) => {
-    const seen = harness(on)
-
-    await start($)
-    await step($, level)
-    const drawn = await drawHint($)
-
-    expect(seen.tail).toBeUndefined()
-    expect(drawn).toEqual(withEffort('◔ 10%', level, color))
-  })
-}
-
-test('an effort without a color stays dim on the engine tail', async ($, on) => {
+test('tails the fill with the effort, keeping the engine line', async ($, on) => {
   const seen = harness(on)
 
+  seen.percent = 65
   await start($)
-  await step($, 'low')
+  await step($, 'high')
   const drawn = await drawHint($)
 
-  expect(seen.tail).toEqual('◔ 10% · low')
-  expect(drawn).toEqual(ENGINE_LINE)
+  expect(seen.tail).toEqual('◔ 65% · high')
+  expect(drawn).toEqual(expect.objectContaining(ENGINE_LINE))
 })
 
 test("follows an effort change and ignores a subagent's", async ($, on) => {
@@ -145,23 +95,9 @@ test("follows an effort change and ignores a subagent's", async ($, on) => {
   await step($, 'xhigh')
   await step($, 'medium')
   await step($, 'xhigh', 'agent-1')
-  const drawn = await drawHint($)
+  await drawHint($)
 
-  expect(seen.tail).toBeUndefined()
-  expect(drawn).toEqual(withEffort('◔ 10%', 'medium', 'green'))
-})
-
-test('keeps the effort after the colored gauge', async ($, on) => {
-  const seen = harness(on)
-
-  seen.percent = 45
-  await start($)
-  await step($, 'xhigh')
-  const drawn = await drawHint($)
-
-  expect(drawn).toEqual(
-    withEffort(expect.objectContaining({ props: { color: 'yellow' }, children: ['◔ 45%'] }), 'xhigh', '#ff8700'),
-  )
+  expect(seen.tail).toEqual('◔ 10% · medium')
 })
 
 test('toasts once when context crosses 70%, again after dropping below', async ($, on) => {
@@ -180,4 +116,42 @@ test('toasts once when context crosses 70%, again after dropping below', async (
     'Context at 72% — consider /handover or /compact',
     'Context at 75% — consider /handover or /compact',
   ])
+})
+
+test("ends the dim tail with the branch's work item", async ($, on) => {
+  const seen = harness(on)
+
+  seen.workItem = { exitCode: 0, stdout: '/repo/.git/claude/work/ENG-1480.md\n' }
+  await start($)
+  await step($, 'low')
+  const drawn = await drawHint($)
+
+  expect(seen.tail).toEqual('◔ 10% · low · ENG-1480')
+  expect(drawn).toEqual(expect.objectContaining(ENGINE_LINE))
+})
+
+for (const [label, workItem] of [
+  ['none', { exitCode: 1, stdout: '/repo/.git/claude/work/ENG-9.md\n' }],
+  ['several', { exitCode: 2, stdout: '/a/X.md\n/a/Y.md\n' }],
+] as const) {
+  test(`shows no item when the branch has ${label}`, async ($, on) => {
+    const seen = harness(on)
+
+    seen.workItem = workItem
+    await start($)
+    await drawHint($)
+
+    expect(seen.tail).toEqual('◔ 10%')
+  })
+}
+
+test('picks up a new item when the turn completes', async ($, on) => {
+  const seen = harness(on)
+
+  await start($)
+  seen.workItem = { exitCode: 0, stdout: '/repo/.git/claude/work/ENG-77.md\n' }
+  await $.turn.complete({ answer: '', durationMs: 0, isAborted: false, turnId: 't1', reason: 'answer' })
+  await drawHint($)
+
+  expect(seen.tail).toEqual('◔ 10% · ENG-77')
 })
