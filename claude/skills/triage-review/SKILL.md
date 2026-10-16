@@ -1,6 +1,6 @@
 ---
 name: triage-review
-description: PR review comments, either side: on your PR, read them and weigh fixes ("see comments on PR", "check pr/123"); as reviewer, check the author's update against yours ("addressed?", "see changes now", "approvable?").
+description: PR review comments: on your PR, weigh which to fix ("see comments on PR"); as reviewer, check the author's update ("addressed?", "approvable?").
 allowed-tools: Bash(gh-comments:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git diff:*), Bash(git log:*), Bash(git status:*), Read, Edit, Write, Agent, Skill
 ---
 

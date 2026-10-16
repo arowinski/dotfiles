@@ -1,6 +1,6 @@
 ---
 name: review
-description: Full multi-agent code review of a diff or PR, on an explicit ask: "review this/my changes/the PR", "before I push", a PR link sent for review. A question about a change ("is this correct?", "quick review?") gets a direct check in the session instead; a docs- or prose-only change goes to clear-writing (plus writing-for-agents for agent docs).
+description: Multi-agent review of a diff or PR, when asked to review or sent a PR link. A quick question about a change: check it directly. Docs-only: clear-writing.
 argument-hint: [PR number or link, path, ref range, or empty for uncommitted]
 allowed-tools: Bash(git:*), Bash(gh:*), Bash(find:*), Bash(wc:*), Bash(mix:*), Bash(work-item:*), Write, Bash(bundle exec rspec:*), Bash(claude-review-ledger:*), Agent, Workflow, Read, Edit, Skill, ToolSearch, mcp__atlassian__getJiraIssue, mcp__tidewave__project_eval
 ---

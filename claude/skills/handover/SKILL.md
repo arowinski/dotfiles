@@ -1,6 +1,6 @@
 ---
 name: handover
-description: Write, resume, or list work items, the state a fresh session needs to pick work up. Use on "write a handover", "hand this off", before context runs out; on "where did we leave off", "read the handover", "resume this branch"; on "what's parked".
+description: Write, update or resume a handover (work item): the state a fresh session needs to pick the work up.
 allowed-tools: Bash(git:*), Bash(mkdir:*), Bash(gh pr view:*), Bash(work-item:*), Read, Write, Edit, mcp__atlassian__getJiraIssue
 argument-hint: [read | write | list | <what the next session is for>]
 ---

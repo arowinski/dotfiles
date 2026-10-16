@@ -1,6 +1,6 @@
 ---
 name: jira
-description: Jira tickets, new or rewritten: file a ticket, raise a bug, track this, put it in the backlog, turn TODOs into tickets, add acceptance criteria to PDE-4412. Ticket intent is the signal; "Jira" is usually unsaid.
+description: New or rewritten Jira tickets: file a ticket or bug, track this, backlog it, TODOs into tickets, add acceptance criteria. "Jira" is usually unsaid.
 allowed-tools: mcp__atlassian__createJiraIssue, mcp__atlassian__editJiraIssue, mcp__atlassian__getJiraIssue, mcp__atlassian__getVisibleJiraProjects, mcp__atlassian__getJiraIssueTypeMetaWithFields, mcp__atlassian__getJiraProjectIssueTypesMetadata, mcp__atlassian__createIssueLink, mcp__atlassian__getIssueLinkTypes, Read
 ---
 

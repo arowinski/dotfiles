@@ -1,6 +1,6 @@
 ---
 name: clear-writing
-description: Wording is the deliverable: draft or rework a README, doc page, code comment, release note, error string, UI copy or report, or make prose clearer or shorter ("more clear?", "more concise?", "tighten this"). Elixir `@moduledoc`/`@doc` go to doc.
+description: Wording is the deliverable: draft or rework a README, doc, comment, release note, error string, UI copy or report, or make prose clearer or shorter ("tighten this"). Elixir docs go to doc.
 ---
 
 # Clear Writing

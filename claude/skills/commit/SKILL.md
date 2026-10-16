@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Record working-tree changes in git history: "commit this", "snapshot this to git", write a commit message, amend the last commit, absorb fixups, stage and write it up, also when told not to push.
+description: Record working-tree changes in git: "commit this", snapshot, amend, absorb fixups, or only write the message; also when told not to push.
 allowed-tools: Bash(git-commit-context:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git absorb:*), Read
 ---
 
