@@ -10,8 +10,7 @@ background: false
 # Doc
 
 Docs explain WHY a module exists, who it works with, what's non-obvious, and what real usage looks like.
-One standard, both directions: writing means writing to it; reviewing means diffing against it. Fix wrong
-claims first, then delete every sentence that fails the gates.
+One standard, both directions: writing means writing to it; reviewing means diffing against it.
 
 Before step 1, read the `# Elixir docs` section of `~/.claude/rules/elixir.md`: its core rule and quality
 gates are the standard every draft is held to.
@@ -25,26 +24,9 @@ one-line request for the path instead of guessing.
 
 ### 1. Classify the module
 
-Read the target file, match its type:
-
-| signal | type |
-|---|---|
-| `use SomeApp.Web, :live_view` / `use Phoenix.LiveView` | LiveView |
-| `use SomeApp.Web, :controller` | Controller |
-| `use Oban.Worker` | Oban worker |
-| `use Ecto.Schema` (top-level) | Schema |
-| `use Ecto.Schema` + `embedded_schema` | Embedded schema / changeset |
-| `use Plug.Builder` / `def call(conn, _)` | Plug |
-| `use GenServer` | GenServer |
-| `use Supervisor` | Supervisor |
-| `use Application` | Application |
-| `defprotocol` | Protocol |
-| `defimpl` | Protocol implementation |
-| `@callback` declarations | Behaviour definition |
-| `@behaviour` declaration | Behaviour implementation |
-| Top-level facade re-exporting via `defdelegate` | Context module |
-| Mix.Task | Mix task |
-| None of the above + pure functions | Pure functional / helper |
+Read the target file and name its type from its `use`, `@behaviour`, `@callback` and `def*` lines: one of
+the section headings in [`MODULE-TYPES.md`](MODULE-TYPES.md), or Controller, Protocol implementation, Mix
+task, pure helper.
 
 Verify symbols with `mcp__tidewave__get_source_location` and schema fields with
 `mcp__tidewave__get_ecto_schemas` if available; otherwise read directly.
@@ -70,9 +52,8 @@ Answer in working memory (not as visible output sections):
 
 Can't answer 1 + 2 → return the questions instead of a draft; a fabricated answer is worse than no draft.
 
-Then match sibling modules (same directory, same role). Count what they document before deciding what this
-one documents: `for f in <dir>/*.ex; do echo "$f $(grep -c '^\s*def ' $f) $(grep -c '@doc [^f]' $f) $(grep -c
-'@spec ' $f) $(grep -c '@type ' $f)"; done`. A construct the siblings document gets documented in their
+Then match sibling modules (same directory, same role). Count their public `def`s, `@doc`s (not `@doc false`),
+`@spec`s and `@type`s before deciding what this one documents. A construct the siblings document gets documented in their
 wording; one they leave bare stays bare. Convention beats minimalism, and it is the only exception to the
 per-construct rules in step 6.
 
@@ -115,8 +96,7 @@ pure helper): the four questions suffice.
 
 ### 7. Prose pass: clear-writing
 
-After drafting, run every sentence through the full clear-writing checklist (preloaded in the agent). Its
-rules are inherited, not restated here. Doc-specific additions:
+After drafting, run every sentence through the full clear-writing checklist (preloaded in the agent), plus:
 
 - Express the idea, not the code. Backtick a symbol only when the reader needs the exact identifier to
   grep, call, or match it. "Blocks when the limit is reached" beats "uses `block_limit`"
@@ -131,7 +111,7 @@ Check, in order:
    before style work. Reading answers every question here, so leave `mix compile` and `mix test` alone
 2. Every backticked module resolves to a real `defmodule`: one `rg -n` with every name alternated
 3. `@spec` arities match; `@type t` fields match the struct/schema
-4. Doctests run without setup; no `@doc` on private functions
+4. Doctests run without setup
 5. Redundancy pass: per sentence, "does the code, or an earlier sentence of this doc, already say this?" If yes, delete it
 6. Sentence pass: read the draft sentence by sentence. Each one has a subject and a verb and opens on a
    word. One that opens on a backticked symbol or hangs a list off a colon ("Submitted or missing:
@@ -143,8 +123,7 @@ Check, in order:
 You cannot ask the user and you never write to the file: the main session shows your report, gets
 Apply / Edit / Skip per file, and applies.
 
-The report is the only copy; compose each draft straight into it. Drafting into a scratch file writes
-every sentence twice, at a cost that exceeds the drafting itself.
+The report is the only copy; compose each draft straight into it, never into a scratch file first.
 
 Per file, in order:
 

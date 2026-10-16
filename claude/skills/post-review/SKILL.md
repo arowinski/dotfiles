@@ -7,8 +7,6 @@ allowed-tools: Bash(gh-comments:*), Bash(gh api:*), Bash(gh pr view:*), Bash(gh 
 
 # Post Review
 
-Filter code-review findings to the ones worth posting, draft each as a question, preview, then post to a PR as a single review with inline comments. The preview doubles as a dry run: reply `skip` and nothing publishes.
-
 **You do NOT:** post unsolicited reviews, post separate comment-per-finding, or post without an explicit user "post" or "approve" confirmation.
 
 ## Workflow
@@ -31,7 +29,7 @@ Source priority:
 
 For each finding capture: file path, line number on the PR head ref, category (security / bug / perf / etc., per Step 4) and severity (blocker / major / nit / polish / info), the claim, the suggested change or question.
 
-`/review` produces structured findings (Claim / Evidence / Reasoning / Fix, plus the verifier verdict). Use Evidence and Reasoning to inform the comment body; they're the raw material for a clear question. Keep each finding's report number and the run id `/review` printed when it recorded the run; Step 8 records against them.
+`/review` produces structured findings (Claim / Evidence / Reasoning / Fix, plus the verifier verdict). Draft the comment body from Evidence and Reasoning. Keep each finding's report number and the run id `/review` printed when it recorded the run; Step 8 records against them.
 
 ### Step 3: Plausibility check
 
@@ -77,19 +75,19 @@ If you can't write the comment in one sentence the author can act on, drop it. B
 
 ### Step 5: Draft each comment as a question
 
-**REQUIRED**: Before drafting any comment text, load BOTH the `clear-writing` skill AND the `human-writing` skill via the Skill tool. clear-writing tightens sentences; human-writing strips LLM tells and adds peer voice. Apply both to every comment body. Do not draft without them loaded.
+**REQUIRED**: Before drafting any comment text, load BOTH the `clear-writing` skill AND the `human-writing` skill via the Skill tool, and apply both to every comment body.
 
 **Every redraft goes through the same check.** "Make it more concise", "drop the second one", "shorter" and every other revision request is a change of length, never a license to drop the rules. Before showing a revised draft, walk the loaded checklists over it again, in particular human-writing's rule on file paths and links, the one this skill's drafts break most often. If the rules scrolled out of context, reload the skills rather than working from memory of them.
 
 Each comment must:
 
-- Default shape: question first, then a sentence on WHY you're asking. The question is the prompt for the author; the why grounds it in concrete evidence so they can engage with the actual concern. Examples:
+- Default shape: question first, then a sentence on WHY you're asking, grounded in concrete evidence. Examples:
   - "Should this also handle nil? `customer.plan` is nullable per schema L12, so `.price` would crash."
   - "Could this return `{:error, reason}` instead of `nil`? Caller at `lib/api.ex:88` matches `{:error, _}` and would miss the failure."
   - "Would `cast_assoc` fit? Manual `put_assoc` skips validation; the parent changeset's `validate_required` won't see missing children."
   - Pure-question comments (no why) are OK only when the question itself is unambiguous from the cited code.
 - The question carries the point itself ("Could the check read the `Moderator` rows?"); a real finding opens with the concrete question, never "intentional?" or "is this deliberate?".
-- **Stop at the why.** Do NOT propose solutions, list alternatives, run tests inside the comment, paste analysis paragraphs, or recommend specific code. Investigation belongs in the plausibility check phase, not in the comment body. The reviewer asks; the author decides. A draft that includes "Consider X, Y, or Z" or "I ran the test suite and..." or a proposed code snippet is overreach; trim to the question + one why sentence.
+- **Stop at the why.** Do NOT propose solutions, list alternatives, run tests inside the comment, paste analysis paragraphs, or recommend specific code. The reviewer asks; the author decides. A draft that includes "Consider X, Y, or Z" or "I ran the test suite and..." or a proposed code snippet is overreach; trim to the question + one why sentence.
 - Acknowledge uncertainty when relevant: "Possibly a misread, but..."
 - Reference concrete code with backticks; line numbers only when not obvious from inline placement
 - Keep to 1–3 sentences unless the rationale genuinely needs more

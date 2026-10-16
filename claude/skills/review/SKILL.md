@@ -62,7 +62,7 @@ Write the diff once to `<scratchpad>/review-diff.patch`; every agent reads that 
 | altitude | always |
 | docs | `.ex`/`.exs` in diff |
 
-The `review-fanout` workflow (`~/.claude/workflows/review-fanout.js`) runs steps 3 to 5 for every angle but docs: it holds each angle's agent, model and scope paragraph, starts the specialists and the tester together, merges the findings, then runs the verifier, the tester's recheck and a fresh verifier's mutation pass. Docs runs here, through `/doc`.
+The `review-fanout` workflow (`~/.claude/workflows/review-fanout.js`) runs steps 3 to 5 for every angle but docs, which runs here through `/doc`.
 
 **Preflight.** Experiments need a live app, and Tidewave binds to the workspace the session started in (its port expands from that worktree's env), so it only speaks for the session's own tree. A workflow takes no input once it runs, so check, in order, before the launch:
 
@@ -73,11 +73,11 @@ The `review-fanout` workflow (`~/.claude/workflows/review-fanout.js`) runs steps
 
 Check 2 fails with Tidewave loaded but silent, and `ws status` shows the workspace stopped → start it yourself: `ws run` with `run_in_background: true`, then re-run check 2 until `project_eval` answers. A running workspace whose app will not answer or compile (a reloader that demands a server restart after a config change) → restart only the app process, never the whole workspace, because `ws restart` on a live workspace can corrupt its postgres; say so in one line and carry on.
 
-Check 2 fails with `ws status` showing the workspace running but the Tidewave tools absent from the session → its MCP connection gave up while the workspace was down (Claude Code retries a dropped server for about 30 seconds, then marks it failed), and only the user can reconnect it.
+Check 2 fails with `ws status` showing the workspace running but the Tidewave tools absent from the session → its MCP connection gave up while the workspace was down, and only the user can reconnect it.
 
 Any check still failing → ask in prose, one question: which is missing, and the choice between *continue on evidence only* (launch with `exercise: false`; the verifier and tester are skipped, every finding keeps its desk verdict and the report says so in the Coverage line) and *stop* (you restart the session in the right worktree, then rerun). In the Tidewave case above, offer *reconnect* first: the user runs `/mcp`, reconnects tidewave, and says go; then rerun check 2. A non-Elixir, non-Rails diff skips the preflight.
 
-**Launch.** Load the tool with `ToolSearch` `select:Workflow` first: the `defer-workflow` mod keeps it out of the tool list and out of the deferred names. Then call `Workflow({name: "review-fanout", args})`, with `args` as JSON values, not a string:
+**Launch.** Load the tool with `ToolSearch` `select:Workflow` first, even though it isn't listed (the `defer-workflow` mod hides it from the deferred names), then call `Workflow({name: "review-fanout", args})`, with `args` as JSON values, not a string:
 
 - `tree`, `patch`: the review tree and the patch path
 - `ticket`: the ticket file path or null; `pr`: the PR number or null
@@ -143,7 +143,7 @@ Every specialist clean → "No findings", no menu. Once the report is printed, d
 
 ## 8. Apply menu
 
-End with one line; the user types the key as the next message (Colemak home row: `t` left index, `n` right index, `s` left ring):
+End with one line; the user types the key as the next message:
 
 > Next: `[t]` apply every Strong and Polish finding · `[n]` apply by number · `[s]` /post-review
 

@@ -8,9 +8,9 @@ allowed-tools: Bash(git-commit-context:*), Bash(git status:*), Bash(git diff:*),
 
 ## Workflow
 
-1. **Read the context.** `git-commit-context` returns status, diffs, and the last 10 subjects in one call. Treat the log as the style spec: prefix convention, subject shape, whether bodies are normal here. A commit that reads like the ones above it keeps `git log` scannable months later.
-2. **Check the gate.** Formatter applied, pre-commit tests/lint green. If the gate failed, stop and report; a broken commit costs more to unpick than to not make.
-3. **Split, then stage.** See below. Do this before touching `git add`.
+1. **Read the context.** `git-commit-context` returns status, diffs, and the last 10 subjects in one call. Treat the log as the style spec: prefix convention, subject shape, whether bodies are normal here.
+2. **Check the gate.** Formatter applied, pre-commit tests/lint green. If the gate failed, stop and report.
+3. **Split, then stage.** See below.
 4. **Consider amend or absorb.** Unless the request already names amend or absorb, ask first:
    - Last commit unpushed and this change belongs to it? Amend.
    - Change fixes a specific earlier unpushed commit on the branch? `git absorb --and-rebase`; on a stacked branch, `--base` is the parent branch's tip.
@@ -39,9 +39,7 @@ Ask only when two intents genuinely overlap inside one file and the diff can't s
 
 ## Message
 
-The subject names the change at the altitude a reader scanning the log needs. The diff already carries the detail; the subject shouldn't restate it, and the body (when there is one) covers what the diff can't show: why this was needed, what it breaks, what a reader would otherwise misread.
-
-Add a body only when the reasoning isn't recoverable from the diff: a non-obvious constraint, a breaking change, a migration step, or why the obvious alternative lost. Skip it when the subject already says everything.
+The subject names the change at the altitude a reader scanning the log needs, without restating the diff. Add a body only for what the diff can't show: why it was needed, a non-obvious constraint, what it breaks, a migration step, or why the obvious alternative lost.
 
 **Too vague (describes the process, not the change):**
 `Fix issues`, `Address review feedback`, `Update based on suggestions`
@@ -62,4 +60,3 @@ Add a body only when the reasoning isn't recoverable from the diff: a non-obviou
 - Copy the log's prefix convention; never invent one. If subjects there read `Claude - ...` or `feat(auth): ...`, match that. If they carry no prefix, add none.
 - Never mention tests unless tests are the change.
 - Never add ticket prefixes (`JIRA-123`, `GH-456`) or provenance suffixes ("per review", "after retro"): the change stands on its own; where it came from belongs in the PR.
-- Never put unrelated changes in one commit.

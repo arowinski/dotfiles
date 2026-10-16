@@ -13,8 +13,7 @@ allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git br
 `gh pr view --json number,state,title,body,url` on the current branch.
 
 - Errors, or `state` is `MERGED`/`CLOSED` → **create mode**. Steps 1-6. `gh pr view` returns the branch's
-  most recent PR whatever its state, so a merged one must not route to edit; check `state`, not just
-  whether the call succeeded.
+  most recent PR whatever its state, so check `state`, not just whether the call succeeded.
 - `state` is `OPEN` → **edit mode**. Capture the number and the current title and body, then steps 1-6. Read
   the existing body before regenerating: it may hold template sections or reviewer-facing notes a human
   wrote, and those survive unless the user says otherwise.
@@ -26,8 +25,7 @@ An explicit PR number or URL in the request overrides this: edit that one.
 1. Resolve `<base>`, the branch this PR targets. Repo default: `git symbolic-ref --short refs/remotes/origin/HEAD` (strip the `origin/` prefix); if that ref is unset, `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`. If the PR stacks on another branch, ask the user for the target. Reuse this `<base>` in the diff/log below and in Step 6.
 2. `git diff origin/<base>...HEAD`: all changes
 3. `git log origin/<base>..HEAD`: commit history
-4. **Identify single most important change**: primary purpose?
-5. Identify scope: frontend, backend, infra, tests, etc.
+4. **Identify the single most important change**: the PR's primary purpose
 
 ### Step 2: Detect title pattern
 
@@ -48,9 +46,8 @@ An explicit PR number or URL in the request overrides this: edit that one.
    - Apply ticket prefix if pattern exists
    - Imperative mood ("Add feature", "Fix bug")
    - No code identifiers: file paths, atoms, module/function names, snake_case, backtick tokens. Paraphrase to prose (`:retry_outbox` → "the outbox retry flag"); code tokens belong in the body where context exists
-   - Primary purpose, not implementation details
 
-2. Body: **invoke `Skill(clear-writing)` and `Skill(human-writing)` before drafting**. Body must follow both: clear-writing for sentence-level quality (no AI prose, no filler, no hype, no banned vocabulary), human-writing for voice (reads like a colleague wrote it, not an AI). Context unclear? Ask user first.
+2. Body: **invoke `Skill(clear-writing)` and `Skill(human-writing)` before drafting**, and follow both. Context unclear? Ask user first.
 
    The body exists to make review faster and to answer WHY when someone reaches this PR via git blame later. The diff shows WHAT; the body may contain only what the diff can't show:
    - The problem and why now (mandatory, 1-3 sentences; this opens the body)
@@ -62,7 +59,7 @@ An explicit PR number or URL in the request overrides this: edit that one.
    Banned:
    - File-by-file change inventories, restating the diff, implementation narration ("first extracted, then...")
    - "Also updates tests/formatting": never mention tests unless they're the main change
-   - Meta-headers that address the reviewer ("Worth a reviewer's eye", "Note for reviewers", "Please pay attention to"). State the decision directly; whether it deserves attention is the reviewer's call. The reading guide is the one exception, and it reads best as a plain fact (as phrased in the reading-guide bullet above), never as a heading aimed at the reviewer.
+   - Meta-headers that address the reviewer ("Worth a reviewer's eye", "Note for reviewers", "Please pay attention to"). State the decision directly. The reading guide is the one exception, written as a plain fact, never as a heading aimed at the reviewer.
    - A leading H1 (`# Title`) that repeats the PR title: GitHub renders the title already; open with the first real section
    - "Part N / roadmap" sequencing ("Part 2 adds X, Part 3 wires it in") and "Stacked on #N" / base-branch plumbing: name the concrete consumer instead ("the importer will map them to…"); stacking goes in `--base`, not the body
    - Private/local/spike branch names reviewers can't see: describe the design without anchoring it to the branch

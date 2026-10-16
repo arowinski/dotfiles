@@ -30,8 +30,7 @@ Reject and rewrite if the draft contains:
 - First-person when natural ("I'd reach for `Enum.find`", "I think this...")
 - Direct verdicts ("blocker", "nit", "ship it", "lgtm")
 - Casual openers when appropriate ("Hmm, intentional?", "Wait, what if...", "Yeah, you're right")
-- Backticked code references inline (`func/2` reads more peer than "the func function")
-- Backticks for code identifiers (`func/2`), not paraphrase: `lib/auth.ex`, not "the auth module".
+- Backticked code identifiers, not paraphrase: `func/2`, not "the func function"; `lib/auth.ex`, not "the auth module"
 
 ## Linking to code
 
@@ -61,18 +60,7 @@ Reject and rewrite if the draft contains:
 ## How to apply
 
 1. Replying to someone? Restate their literal question in one line, for yourself. The draft's first sentence answers that question, not a neighbouring one.
-2. Draft the text
-3. Scan for forbidden LLM tells; replace each
-4. Check for missed contractions; replace `do not` → `don't`, etc.
-5. Look for soft openers; cut them if the sentence stands without
-6. Read aloud (mentally); if it sounds like a tech-blog template, rewrite
+2. Draft, then rewrite every forbidden tell, every uncontracted `do not`, and every soft opener the sentence stands without.
+3. Read it aloud (mentally); if it sounds like a tech-blog template, rewrite.
 
-## Layered with clear-writing
-
-human-writing is voice. clear-writing is structure. For peer comms, load both:
-- clear-writing trims needless words, enforces parallelism, drops jargon
-- human-writing strips LLM tells, allows fragments, adds peer voice
-
-Don't replace clear-writing. The two work together: clear-writing's edits keep sentences tight; human-writing's edits make them sound like a colleague.
-
-clear-writing already bans hedging stacks, sycophancy closers ("I hope this helps"), and inflated vocab (`leverage`, the `furthermore`/`moreover` transitions). Don't re-list those here; this skill keeps only the peer-voice tells clear-writing doesn't cover.
+Load clear-writing alongside: it covers structure, hedging, sycophancy closers and inflated vocab; this skill covers voice.

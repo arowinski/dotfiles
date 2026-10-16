@@ -5,15 +5,13 @@ description: Wording is the deliverable: draft or rework a README, doc page, cod
 
 # Clear Writing
 
-Every sentence earns its place. The reader's attention is the scarce resource, and prose that wastes it gets skimmed, then ignored, then not read at all. Write the minimum that carries the complete meaning.
+Every sentence earns its place. Write the minimum that carries the complete meaning.
 
 That last word matters. Compression never trades away meaning: a qualifier that marks real uncertainty, a negation, a number, a condition, all stay. Cutting them makes the text shorter and wrong.
 
 ## Composition
 
-These do the heavy lifting, in rough order of how often they fire:
-
-1. Omit needless words. Most first drafts carry 20-30% packing material.
+1. Omit needless words.
 2. Begin each paragraph with a topic sentence, one topic per paragraph. A reader scanning first sentences should get the argument.
 3. Use active voice and definite, concrete language. "The job retries three times" beats "retry behavior is applied as configured."
 4. Put statements in positive form. "Forgot" beats "did not remember."
@@ -31,7 +29,7 @@ These do the heavy lifting, in rough order of how often they fire:
 
 ## The AI tells
 
-These patterns mark text as generated and unedited. A reader who spots two or three of them starts discounting everything around them, which costs you the argument even when the content is right. Scan for them after rewriting:
+These patterns mark text as generated and unedited. Scan for them after rewriting:
 
 **Vocabulary** - cut unless quoting someone: "testament", "landscape", "delve", "tapestry", "foster", "leverage", "nuanced", "multifaceted", "underscores", "notably", "arguably", "moreover", "furthermore", "additionally", "comprehensive", "robust", "seamless", "paradigm", "realm". "Crucial" and "vital" are usually inflation; keep one only where the stakes are genuinely load-bearing and named.
 
@@ -49,7 +47,7 @@ These patterns mark text as generated and unedited. A reader who spots two or th
 
 **Generic conclusions** - no "only time will tell", no "the future remains to be seen". End on something concrete, or stop.
 
-**Sycophancy** - no "Great question!", "I hope this helps!". These belong to chat, not to prose.
+**Sycophancy** - no "Great question!", "I hope this helps!".
 
 ## Examples
 
@@ -67,7 +65,6 @@ becomes `The scheduler runs queued jobs and retries the ones that fail.`
 **Synonym cycling:**
 `The parser validates the input. The analyzer checks the payload. The component then verifies the request body.`
 becomes `The parser validates the request body.`
-Three names for one thing read as three things.
 
 **Generic conclusion:**
 `Only time will tell how this approach performs at scale.`

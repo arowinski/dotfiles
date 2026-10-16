@@ -6,8 +6,6 @@ allowed-tools: Bash(gh-comments:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash
 
 # Triage Review
 
-Fetch PR review comments, classify them, investigate the code, recommend actions, apply approved fixes per accept gate, then run a re-review pass on the result.
-
 ## Workflow
 
 ### 0. Pick the side
@@ -21,11 +19,11 @@ When the PR author is the user, it's author side. Otherwise, filter to the comme
 
 `gh-comments <pr-number>` returns three sections: `==CONVERSATION==` (top-level PR thread), `==REVIEWS==` (inline review comments), `==STANDALONE==` (inline, no review). PR number defaults to the current branch's open PR.
 
-**Reviewer side MUST use `gh-comments --all <pr-number>`.** The default hides resolved threads, and an author who fixes a comment usually resolves it, so the plain call drops exactly the comments that were handled and biases the answer toward "not addressed".
+**Reviewer side MUST use `gh-comments --all <pr-number>`.** The default hides resolved threads, which are usually the handled ones, so the plain call biases the answer toward "not addressed".
 
 Then check whether HEAD is the PR's head branch (`gh pr view <pr> --json headRefName`, compare against the branch `git status` reports):
 
-- **Author side**: must match. Steps 3 and 7 read and edit files in the working tree, so off the PR branch the already-fixed and stale buckets are wrong and any fix lands on the wrong code. If it doesn't match, stop and tell the user to check the PR out.
+- **Author side**: must match, since steps 3 and 7 read and edit the working tree. If it doesn't, stop and tell the user to check the PR out.
 - **Reviewer side**: a checkout is nice, not required. Off the branch, work from `gh pr diff` and `gh pr view` and say so in the evidence column; don't read working-tree files and present them as the PR's state.
 
 ### 2. Triage each comment
@@ -70,7 +68,7 @@ First read the branch's work item (`work-item <branch>`; only its exit 0 names o
 - **Push back**: reviewer is wrong or missing context; needs a reply explaining. Its reasoning cites evidence: a run (eval, test, schema dump) for a runtime claim, the `path:line` read otherwise
 - **Clarify**: comment is ambiguous; needs a question back to the reviewer
 
-Only **Fix** produces action in this skill. Push back and Clarify are recommendations the user acts on outside it.
+Only **Fix** produces action in this skill.
 
 **Reviewer-facing text**: before writing any push-back/clarify reasoning, or any reply draft the user asks for mid-flow, load `Skill(clear-writing)` + `Skill(human-writing)` first, for peer voice, question-shaped wording, no AI tells. This skill never posts replies or comments; it only drafts the text for the user. Reply text the user supplies is used verbatim. Replies live inside inline threads; a point with no thread gets its answer in chat, never as a top-level PR comment.
 
@@ -98,8 +96,6 @@ For each selected Fix:
 
 An explicit imperative or assent in the reply ("go", "go on", "ok", "apply", "do it") is the Apply selection for that one
 change; don't re-ask it. The next change gets its own gate; one "go" never covers the rest.
-
-Never apply silently. Never batch without per-change confirmation.
 
 ### 8. Re-review
 
