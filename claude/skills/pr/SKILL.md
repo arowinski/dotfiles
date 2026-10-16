@@ -102,5 +102,6 @@ Creating:
    - `--assignee @me`
    - `--draft`
 
-Editing: `gh pr edit <number> --title/--body` with the confirmed values only, using the number captured in
-Step 0. Pass only the fields that changed.
+Editing: `gh pr edit <number>` with the confirmed values only, using the number captured in Step 0. Pass
+only the fields that changed; a body goes through a scratch file and `--body-file <file>`, never sed or an
+inline `--body`.
