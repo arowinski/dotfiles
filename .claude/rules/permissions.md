@@ -9,11 +9,11 @@ paths:
 
 Bash calls resolve in this order (sessions run in auto mode):
 1. `dippy/config` via `bin/dippy-auto` (PreToolUse hook). In auto mode only explicit rules reach Claude Code: every `deny`, and every `ask` whose message starts `Confirm:`. dippy's `allow` and its built-in handlers' asks apply only outside auto mode.
-2. `~/.claude/hooks/rtk-rewrite.sh` (PreToolUse hook, installed by rtk, not in this repo) returns `allow` for every command it rewrites unless a settings.json deny/ask rule matches it.
+2. `rtk hook claude` (PreToolUse hook, the rtk binary's own; `rtk init -g` writes `@RTK.md` into `claude/CLAUDE.md`, so diff after one) returns `allow` only when settings.json Bash allows cover every part of the rewritten command, else the rewrite with no decision; it stays silent on a settings.json deny and on commands Claude already prefixed with `rtk`.
 3. `claude/settings.json` `permissions.allow`: approves without the classifier.
 4. Anything else goes to the auto-mode classifier.
 
-Hook decisions rank deny > ask > allow: removing a `permissions.allow` entry stops nothing rtk rewrites; a stop needs a deny (dippy, settings.json, or a `bin/claude-gate-*` hook) or a dippy `Confirm:` ask.
+Hook decisions rank deny > ask > allow. rtk's `allow` follows `permissions.allow`, so removing an entry sends rewritten calls to the classifier too; a stop needs a deny (dippy, settings.json, or a `bin/claude-gate-*` hook) or a dippy `Confirm:` ask.
 
 - Hard gate (push, merge, posting, prod access): `ask <pattern> "Confirm: <why>"` in `dippy/config`.
 - Convention to enforce: `deny <pattern> "<what to use instead>"` in `dippy/config`.

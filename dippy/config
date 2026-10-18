@@ -27,7 +27,7 @@ allow GIT_EDITOR=: git rebase *
 allow GIT_EDITOR=true git rebase *
 allow GIT_SEQUENCE_EDITOR=: GIT_EDITOR=: git rebase *
 allow git branch
-# rtk rewrites bare `git diff` into a compacted stat; the absolute path is how Claude gets a real patch
+# rtk compacts bare `git diff` (stat plus truncated hunks); the absolute path is how Claude gets the full patch
 allow /usr/bin/git diff
 allow /usr/bin/git status
 allow /usr/bin/git grep

@@ -334,7 +334,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/adam/.claude/hooks/rtk-rewrite.sh"
+            "command": "rtk hook claude"
           }
         ]
       },
