@@ -57,7 +57,7 @@ Write the diff once to `<scratchpad>/review-diff.patch`; every agent reads that 
 | architecture | diff not small |
 | security | always |
 | correctness | always |
-| acceptance | ticket or design `## Invariants` found |
+| acceptance | ticket or design found |
 | reuse | always |
 | simplification | always |
 | efficiency | always |
