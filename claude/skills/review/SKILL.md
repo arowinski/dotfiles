@@ -80,6 +80,7 @@ Any check still failing → ask in prose, one question: which is missing, and th
 **Launch.** Load the tool with `ToolSearch` `select:Workflow` first, even though it isn't listed (the `defer-workflow` mod hides it from the deferred names), then call `Workflow({name: "review-fanout", args})`, with `args` as JSON values, not a string:
 
 - `tree`, `patch`: the review tree and the patch path
+- `refs`: `<branch> <base sha>..<head sha>`, the commits the patch was cut from; `<branch> HEAD..working tree` for uncommitted changes
 - `ticket`: the ticket file path or null; `pr`: the PR number or null
 - `item`, `design`: the work item and design paths or null; `step`: the branch's Steps line or null, so agents judge the diff against this branch's part of the item
 - `size`: `"small"` or `"not small"`; `languages`: the changed files' extensions

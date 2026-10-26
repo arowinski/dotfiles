@@ -13,8 +13,9 @@ export const meta = {
 }
 
 // args, built by the review skill (steps 1-3):
-//   tree, patch: absolute paths; ticket, item, design: file paths or null; step: the
-//   branch's line in the work item's Steps or null; pr: number or null;
+//   tree, patch: absolute paths; refs: the branch and base..head the patch was cut from;
+//   ticket, item, design: file paths or null; step: the branch's line in the work item's
+//   Steps or null; pr: number or null;
 //   size: "small" | "not small"; languages: extensions; docs: [{path, words}];
 //   angles: the firing angles, docs excluded; exercise: false skips tester and verifier,
 //   with skip_reason.
@@ -177,9 +178,13 @@ const RECHECK = {
   },
 }
 
+// Read refuses a file over 25K tokens unless allow_large is set, so agents paged through big patches.
+const patchLine = `Patch: ${A.patch}; read it whole in one Read call with allow_large: true.`
+const refsLine = `Diff: ${A.refs || 'unknown'}.`
+
 const where = [
   `Repo: ${A.tree}, a git worktree; run every command from there, never cd to another repo.`,
-  `Patch: ${A.patch}. Size: ${A.size || 'unknown'}. Languages: ${(A.languages || []).join(', ') || 'none'}.`,
+  `${patchLine} ${refsLine} Size: ${A.size || 'unknown'}. Languages: ${(A.languages || []).join(', ') || 'none'}.`,
   `Design: ${A.design || 'none'}. Work item: ${A.item || 'none'}. This branch's step: ${A.step || 'none'}. Ticket file: ${A.ticket || 'none'}.`,
 ].join('\n')
 
@@ -227,7 +232,7 @@ const exercise = A.exercise === false
   ? Promise.resolve(null)
   : safe('tester', agent(
     [
-      `Repo: ${A.tree}. Patch: ${A.patch}. PR: ${A.pr || 'none'}. Ticket file: ${A.ticket || 'none'}. Design: ${A.design || 'none'}. Work item: ${A.item || 'none'}. This branch's step: ${A.step || 'none'}.`,
+      `Repo: ${A.tree}. ${patchLine} ${refsLine} PR: ${A.pr || 'none'}. Ticket file: ${A.ticket || 'none'}. Design: ${A.design || 'none'}. Work item: ${A.item || 'none'}. This branch's step: ${A.step || 'none'}.`,
       "This is /review's exercise step: build the behaviour list and run each line. Return the setup line and one entry per behaviour through the structured output.",
     ].join('\n'),
     { agentType: 'tester', schema: EXERCISE, label: 'tester', phase: 'Exercise' }
@@ -278,7 +283,7 @@ if (A.exercise === false) {
   if (findings.length) {
     const pass1 = await safe('verifier pass 1', agent(
       [
-        `Review tree: ${A.tree}. Pass 1, not a mutation pass. Settle each finding below by experiment and return one verdict per id through the structured output (cause for untestable; the exact command and the decisive output lines).`,
+        `Review tree: ${A.tree}. ${refsLine} Pass 1, not a mutation pass. Settle each finding below by experiment and return one verdict per id through the structured output (cause for untestable; the exact command and the decisive output lines).`,
         'Findings (JSON):',
         JSON.stringify(findings.map(brief)),
       ].join('\n\n'),
@@ -317,7 +322,7 @@ if (A.exercise === false) {
   if (left.length) {
     const mutation = await safe('mutation pass', agent(
       [
-        `Review tree: ${A.tree}. This is a mutation pass. Pass 1 left the findings below static or untestable; its verdict and notes come with each. Decide which an eval or an edit-and-run settles, and run those; return one verdict per id through the structured output.`,
+        `Review tree: ${A.tree}. ${refsLine} This is a mutation pass. Pass 1 left the findings below static or untestable; its verdict and notes come with each. Decide which an eval or an edit-and-run settles, and run those; return one verdict per id through the structured output.`,
         'Findings with pass 1 results (JSON):',
         JSON.stringify(left.map(f => ({ ...brief(f), pass1: { verdict: f.verdict || 'none', cause: f.cause, command: f.command, output: f.output } }))),
       ].join('\n\n'),
