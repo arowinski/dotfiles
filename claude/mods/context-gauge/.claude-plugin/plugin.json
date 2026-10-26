@@ -1,1 +1,1 @@
-{ "name": "context-gauge", "version": "0.1.0", "description": "Context window fill, the session's effort and the branch's work item as a footer label, and a toast when the fill passes 70%", "types": "./types/index.d.ts" }
+{ "name": "context-gauge", "version": "0.1.0", "description": "Context window fill, the session's effort and the branch's work item as a footer label", "types": "./types/index.d.ts" }

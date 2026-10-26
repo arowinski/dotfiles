@@ -25,7 +25,7 @@ Don't report stats. Find the 2-3 most notable sessions and explain what happened
 **Agent effort** — in the 7-day loop, run `claude-review-ledger stats --by-effort --since <30 days ago>`. Compare one agent's levels once each has 10+ runs: a level that costs more turns or minutes per agent without more `found`, `applied`, or `tested` is the finding, and the fix is the `effort:` line in `claude/agents/<agent>.md`. Under 10 runs for a level, say so in one line and move on.
 
 **Token use**: in the 7-day loop, run `claude-usage` (this week against the week before). Totals follow workload, so judge by the per-call and share figures. Each figure tracks one lever:
-- `interactive.share_input_over_200k`, `avg_context_k`, `session_peak_k`: how far sessions run before a handover (the footer gauge turns yellow at 30%, red at 60%, toasts at 70%)
+- `interactive.share_input_over_200k`, `avg_context_k`, `session_peak_k`: how far sessions run before a handover
 - `interactive.rebuilds_after_gap`: long sessions resumed after the 1h prompt cache expired, each one rewriting the whole context
 - `interactive.first_call_k_p50`, `subagents.first_call_k`: fixed overhead per session and per agent type (CLAUDE.md, skill and agent listings, `omitClaudeMd`, agent `tools:` lists)
 - `claude-review-ledger runs --since <date>`: per /review run, the main session's calls, cache reads, input growth and minutes, plus tester and second-pass coverage and the run's agent tokens, split by mode (`agents` before the review-fanout workflow, `workflow` after)

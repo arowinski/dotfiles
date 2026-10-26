@@ -1,8 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-const WARN_AT = 70
-
 const percent = atom({ plugin: 'context-gauge', key: 'percent' } as const, null)
 const effort = atom({ plugin: 'context-gauge', key: 'effort' } as const, null)
 const item = atom({ plugin: 'context-gauge', key: 'item' } as const, null)
@@ -18,27 +16,16 @@ async function refreshItem($: EngineInterface) {
   await update($, item, () => found)
 }
 
-// Stores the fill for the footer label and toasts on crossing WARN_AT; returns
-// whether the context is past it, so the caller toasts once per crossing.
-async function refresh($: EngineInterface, hasWarned: boolean) {
+async function refresh($: EngineInterface) {
   const usage = await $.session.usage()
-  const now = usage.context.percent ?? 0
 
-  await update($, percent, () => now)
-
-  if (now >= WARN_AT && !hasWarned) {
-    $.ui.toast(`Context at ${now}% — consider /handover or /compact`)
-  }
-
-  return now >= WARN_AT
+  await update($, percent, () => usage.context.percent ?? 0)
 }
 
 export const register: Register = on => {
-  let hasWarned = false
-
   on('session.start', async ($, e, next) => {
     const result = await next(e)
-    hasWarned = await refresh($, hasWarned)
+    await refresh($)
     await refreshItem($)
 
     return result
@@ -46,7 +33,7 @@ export const register: Register = on => {
 
   on('tool.call', async ($, e, next) => {
     const result = await next(e)
-    hasWarned = await refresh($, hasWarned)
+    await refresh($)
 
     return result
   })
@@ -55,7 +42,7 @@ export const register: Register = on => {
   // per turn keeps the lookup off every tool call.
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
-    hasWarned = await refresh($, hasWarned)
+    await refresh($)
     await refreshItem($)
 
     return result
@@ -63,7 +50,7 @@ export const register: Register = on => {
 
   on('session.compact', async ($, e, next) => {
     const result = await next(e)
-    hasWarned = await refresh($, hasWarned)
+    await refresh($)
 
     return result
   })

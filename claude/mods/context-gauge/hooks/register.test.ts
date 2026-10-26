@@ -13,7 +13,6 @@ const harness = (on: On) => {
   const seen = {
     percent: 10,
     tail: undefined as string | undefined,
-    toasts: [] as string[],
     workItem: { exitCode: 1, stdout: '' },
   }
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -24,11 +23,6 @@ const harness = (on: On) => {
   })
   on('turn.complete', () => ({ text: '' }))
   on('session.usage', () => ({ value: usageAt(seen.percent) }))
-  on('ui.toast', ($, e) => {
-    seen.toasts.push(e.text)
-
-    return { value: undefined }
-  })
   on('ui.render', { component: 'PromptHint' }, ($, e) => {
     seen.tail = e.props.tail
 
@@ -98,24 +92,6 @@ test("follows an effort change and ignores a subagent's", async ($, on) => {
   await drawHint($)
 
   expect(seen.tail).toEqual('◔ 10% · medium')
-})
-
-test('toasts once when context crosses 70%, again after dropping below', async ($, on) => {
-  const seen = harness(on)
-
-  seen.percent = 72
-  await start($)
-  seen.percent = 80
-  await start($)
-  seen.percent = 30
-  await start($)
-  seen.percent = 75
-  await start($)
-
-  expect(seen.toasts).toEqual([
-    'Context at 72% — consider /handover or /compact',
-    'Context at 75% — consider /handover or /compact',
-  ])
 })
 
 test("ends the dim tail with the branch's work item", async ($, on) => {
