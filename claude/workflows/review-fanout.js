@@ -17,6 +17,7 @@ export const meta = {
 //   ticket, item, design: file paths or null; step: the branch's line in the work item's
 //   Steps or null; pr: number or null; callers: review-callers output path or null;
 //   size: "small" | "not small"; languages: extensions; docs: [{path, words}];
+//   rules: rules files whose paths: glob matches a changed file;
 //   angles: the firing angles, docs excluded; exercise: false skips tester and verifier,
 //   with skip_reason.
 const A = args || {}
@@ -184,12 +185,17 @@ const refsLine = `Diff: ${A.refs || 'unknown'}.`
 const callersLine = A.callers
   ? `Callers: ${A.callers}, the call sites of every Elixir function the diff changes or removes. Take callers from it instead of searching; search only for what its header says it cannot see.`
   : ''
+// Path-scoped rules attach only on the Read tool, and specialists read source through Bash.
+const rulesLine = (A.rules || []).length
+  ? `Rules for the changed files: ${A.rules.join(', ')}. Read them right after ~/.claude/rules/code.md; they bind the same way.`
+  : ''
 
 const where = [
   `Repo: ${A.tree}, a git worktree; run every command from there, never cd to another repo.`,
   `${patchLine} ${refsLine} Size: ${A.size || 'unknown'}. Languages: ${(A.languages || []).join(', ') || 'none'}.`,
   `Design: ${A.design || 'none'}. Work item: ${A.item || 'none'}. This branch's step: ${A.step || 'none'}. Ticket file: ${A.ticket || 'none'}.`,
   callersLine,
+  rulesLine,
 ].filter(Boolean).join('\n')
 
 function docList(kind) {

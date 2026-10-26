@@ -83,6 +83,7 @@ A check fails → read `failures.md` § Preflight in this skill's folder before 
 - `item`, `design`: the work item and design paths or null; `step`: the branch's Steps line or null, so agents judge the diff against this branch's part of the item
 - `size`: `"small"` or `"not small"`; `languages`: the changed files' extensions
 - `docs`: the doc list as `[{path, words}]`
+- `rules`: the doc list's rules files whose `paths:` glob matches a changed file, or `[]`
 - `angles`: every firing angle except docs
 - `exercise`: `false` only when the user chose evidence only, with `skip_reason`
 
