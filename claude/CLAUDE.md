@@ -46,7 +46,7 @@ Drop openers: "Good question", "You're right", "Great", "Absolutely", "Sure".
 Short words: use not utilize, fix not implement, show not demonstrate.
 A label you coined this session: define it in the same sentence, or use the plain description.
 Where an em dash would go (chat, code comments, commits, PR text), use a comma, colon, period, or parentheses.
-Rendered drafts (PR bodies, Jira, comments): one line per paragraph.
+Rendered drafts (PR bodies, Jira, comments): one line per paragraph, a blank line between paragraphs.
 No diagrams in chat, mermaid or ASCII; numbered prose instead.
 
 Pattern: [thing] [action] [reason].
