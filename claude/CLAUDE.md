@@ -18,9 +18,19 @@ A memory, ticket, or spike that contradicts a decision the user stated is stale:
 - Answer the part actually asked. Several parts, or asking how/which/when to decide? Name the part you're answering in the first sentence.
 - Condition with a negation or a feature flag? Restate it as a truth table and get agreement before implementing.
 
+### Working
+
+- Naming: offer options and let the user pick; never rename alone.
+- "focus on X" = that branch only: queue approved items that belong elsewhere and announce any branch switch.
+- Pre-push audit, reported with the push: every added comment (drop WHAT-comments), every touched doc comment, every added test pinning one uncovered behaviour.
+- Probe tests live in the session scratchpad, run and `rm -f`'d by full literal path; never copied into the repo.
+- Research runs: findings with sources to `<git-common-dir>/claude/research_notes/<topic>/`, synthesis to `<git-common-dir>/claude/reports/`; read both before researching a topic again.
+- Design choices: an architecture, scale or capability trade-off goes to the user as a named decision before coding. Price a defect's local fix before counting it as evidence for a restructure. Score every option on the same full list; never switch on the one point just raised. Answer each re-raised doubt on its merits; closing a question is the user's call.
+
 ### Tools
 
-`git switch` for branches.
+`git switch` for branches; the local branch carries the PR's remote branch name.
+Push with one plain `git push --force-with-lease origin <branch>` after checking the ref moved. "push N when done" binds stack level N: push it the moment it's amended and tested. A stack level carries only what the finished feature ships, no interim scaffolding.
 Branch cleanup (merged, gone, not mine): `git-clean-branches`.
 Repo files change through Edit or Write, multi-line replacements included; the auto-mode sed/heredoc/script route is for scratch files.
 
