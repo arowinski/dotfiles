@@ -83,9 +83,6 @@ def parse_row(lineno, raw):
         verdict = "untestable"
     elif verdict not in VERDICTS or verdict == "untestable":
         sys.exit(f"row {lineno}: verdict {verdict!r} not one of confirmed refuted static desk 'untestable (<cause>)'")
-    if verdict in ("static", "desk") and MUST_RUN.intersection(re.split(r"[+,]", angle)):
-        sys.exit(f"row {lineno}: a {angle} finding needs a run, not {verdict}: send it to the verifier's"
-                 " second pass, or record 'untestable (<cause>)' with what blocked the run")
     if section in DROPPED and n != "-" or section not in DROPPED and not n.isdigit():
         sys.exit(f"row {lineno}: a {section} finding takes {'-' if section in DROPPED else 'its report number'}, got {n!r}")
     m = re.fullmatch(r"(.+?)(?::(\d+)(?:-\d+)?)?", loc)
@@ -196,6 +193,13 @@ def review_agents(session, after, before=None):
 
 def cmd_add(args):
     rows = [parse_row(i, l) for i, l in enumerate(sys.stdin.read().splitlines(), 1) if l.strip()]
+    # Every refused row in one message, so the orchestrator sends them to a single verifier.
+    unrun = [r for r in rows if r["verdict"] in ("static", "desk") and MUST_RUN.intersection(re.split(r"[+,]", r["angle"]))]
+    if unrun:
+        listed = "; ".join(f"#{r['n'] if r['n'] is not None else '-'} {r['angle']} {r['path']} ({r['verdict']})" for r in unrun)
+        sys.exit(f"these findings need a run, not static or desk: {listed}. Send them together to one fresh"
+                 " verifier agent and record their new verdicts, or record 'untestable (<cause>)' with what"
+                 " blocked each run")
     now = datetime.now().replace(microsecond=0)
     run = now.strftime("%Y%m%d-%H%M%S")
     entry = {

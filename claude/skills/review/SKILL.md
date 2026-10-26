@@ -7,7 +7,7 @@ allowed-tools: Bash(git:*), Bash(gh:*), Bash(find:*), Bash(wc:*), Bash(mix:*), B
 
 # Review
 
-One run, one report. Specialists work blind and read-only, the tester runs the change in the live app, the verifier experiments, the orchestrator judges. Nothing is applied until the menu at the end.
+One run, one report; the orchestrator judges, and nothing is applied until the menu at the end.
 
 ## 1. Scope
 
@@ -30,9 +30,9 @@ Write the diff once to `<scratchpad>/review-diff.patch`; every agent reads that 
 ## 2. Context, built once
 
 - **Size**: added + removed lines in the patch. Under 50 is a *small* diff.
-- **Languages**: extensions of changed files. `.ex`/`.exs` present enables the docs angle.
+- **Languages**: extensions of changed files.
 - **Work item**: `work-item <branch>` for the reviewed branch (the PR's head branch for a PR); only exit 0 is an item, anything else leaves `item`, `design` and `step` null. From the item: its path, the branch's Steps line, and the design the line links (`<ITEM>/<branch>.md`). Read the item's `## Decisions` and `## Ruled out` for step 6.
-- **Ticket**: from the item's Ticket line, the PR title or body (`ENG-\d+` or the project's key), or the branch name (`eng-555`). If found, fetch title, description, acceptance criteria, and comments via Atlassian MCP and write them verbatim to `<scratchpad>/review-ticket.md`: agents read that file, since review-specialist and simplifier have no Atlassian tool. A ticket enables the acceptance angle.
+- **Ticket**: from the item's Ticket line, the PR title or body (`ENG-\d+` or the project's key), or the branch name (`eng-555`). If found, fetch title, description, acceptance criteria, and comments via Atlassian MCP and write them verbatim to `<scratchpad>/review-ticket.md`: agents read that file, since review-specialist and simplifier have no Atlassian tool.
 - **PR thread**: when the scope is a PR, `gh-comments --all <pr>` (resolved threads included). Step 6 uses it.
 - **Doc inventory**, deterministic:
 
@@ -71,13 +71,9 @@ The `review-fanout` workflow (`~/.claude/workflows/review-fanout.js`) runs steps
 3. Rails in the diff → `bundle exec rspec --version` answers from the review tree.
 4. Elixir or Rails in the diff → the test database is current: one test file covering a changed module (`mix test <path>`, `bundle exec rspec <path>`) runs to its assertions instead of failing on a pending migration or a missing table. If it fails that way, prepare the test database the way the project does (its justfile recipe first, else `MIX_ENV=test mix ecto.migrate` or `bin/rails db:test:prepare`) and rerun the check. The verifier may not migrate, so a stale test database left here turns every runtime experiment into `untestable`.
 
-Check 2 fails with Tidewave loaded but silent, and `ws status` shows the workspace stopped → start it yourself: `ws run` with `run_in_background: true`, then re-run check 2 until `project_eval` answers. A running workspace whose app will not answer or compile (a reloader that demands a server restart after a config change) → restart only the app process, never the whole workspace, because `ws restart` on a live workspace can corrupt its postgres; say so in one line and carry on.
+A check fails → read `failures.md` § Preflight in this skill's folder before restarting anything or asking. A non-Elixir, non-Rails diff skips the preflight.
 
-Check 2 fails with `ws status` showing the workspace running but the Tidewave tools absent from the session → its MCP connection gave up while the workspace was down, and only the user can reconnect it.
-
-Any check still failing → ask in prose, one question: which is missing, and the choice between *continue on evidence only* (launch with `exercise: false`; the verifier and tester are skipped, every finding keeps its desk verdict and the report says so in the Coverage line) and *stop* (you restart the session in the right worktree, then rerun). In the Tidewave case above, offer *reconnect* first: the user runs `/mcp`, reconnects tidewave, and says go; then rerun check 2. A non-Elixir, non-Rails diff skips the preflight.
-
-**Launch.** Load the tool with `ToolSearch` `select:Workflow` first, even though it isn't listed (the `defer-workflow` mod hides it from the deferred names), then call `Workflow({name: "review-fanout", args})`, with `args` as JSON values, not a string:
+**Launch.** Load the tool with `ToolSearch` `select:Workflow` first (the `defer-workflow` mod defers it), then call `Workflow({name: "review-fanout", args})`, with `args` as JSON values, not a string:
 
 - `tree`, `patch`: the review tree and the patch path
 - `refs`: `<branch> <base sha>..<head sha>`, the commits the patch was cut from; `<branch> HEAD..working tree` for uncommitted changes
@@ -99,11 +95,11 @@ The completion notification cuts the workflow's `<result>` short. Read the `<out
 - `tester`: the setup line and one line per behaviour, `works` (via `ui` or `eval`), `broken`, or `untestable`; or `blocked` and no lines when it could not reach the app
 - `coverage`: the conformance and discovery doc coverage, `failed_angles`, and the exercise and verdict tallies
 
-A `blocked` tester → ask the user, in one question, for the fix it names; once they say it is done, run the `tester` agent again with the launch's tree, patch, PR, ticket, design, item and step, and take its lines (a second `blocked` → the Coverage line says the change went unexercised, with the cause). Each tester `broken` line becomes a finding, severity by its harm, angle `exercise`, verdict `confirmed`. Map the doc report: each per-file draft becomes one finding at nit severity (`[docs] path`, one line on what changed, draft attached); each unverifiable claim becomes one finding at info. An angle in `failed_angles` returned nothing: name it in the Coverage line.
+A `blocked` tester → `failures.md` § Tester blocked. Each tester `broken` line becomes a finding, severity by its harm, angle `exercise`, verdict `confirmed`. Map the doc report: each per-file draft becomes one finding at nit severity (`[docs] path`, one line on what changed, draft attached); each unverifiable claim becomes one finding at info. An angle in `failed_angles` returned nothing: name it in the Coverage line.
 
 ## 5. Verify by experiment
 
-The workflow already ran it: one verifier over every finding; the tester's recheck of each finding left `static` or `untestable` whose claim shows in the app; then a fresh verifier's mutation pass over what stayed `static` or `untestable`. Each finding carries `verdict`, `cause`, `command`, `output`, and `settled_by` (`verifier`, `tester`, `mutation`); a tester verdict cites what the tester saw. An experiment the orchestrator runs inline counts as none.
+The workflow already ran it (verifier, tester recheck, mutation pass). Each finding carries `verdict`, `cause`, `command`, `output`, and `settled_by` (`verifier`, `tester`, `mutation`); a tester verdict cites what the tester saw. An experiment the orchestrator runs inline counts as none.
 
 ## 6. Skeptic pass
 
@@ -138,7 +134,7 @@ Open with one Coverage line: docs read, docs skipped with reason, then `changes 
 
 - **N. [angle] path:line**: Claim; Evidence; Reasoning (Cost for a cleanup); Fix; verifier verdict and command, or `desk (<why not>)` when no experiment ran.
 
-**Record the run** before printing the report: pipe one tab-separated row per deduped finding, Unlikely and Failed included, to `claude-review-ledger add --tree <review tree>`, plus `--pr <n>` when the scope is a PR. A row is: the report number (`-` for Unlikely and Failed), section (`blocker` `major` `nit` `polish` `info` `weak` `unlikely` `failed`), angle, `path:line`, verdict (`confirmed` `refuted` `static` `desk`, or `untestable (<cause>)` with the verifier's cause), the claim in a few words. The ledger refuses a correctness, security, efficiency, or acceptance row marked `static` or `desk`: send those findings to one fresh `verifier` agent, then record their new verdicts. A clean run records too, with nothing on stdin: a reviewer's later comment on it is a miss. Keep the run id it prints for step 8.
+**Record the run** before printing the report: pipe one tab-separated row per deduped finding, Unlikely and Failed included, to `claude-review-ledger add --tree <review tree>`, plus `--pr <n>` when the scope is a PR. A row is: the report number (`-` for Unlikely and Failed), section (`blocker` `major` `nit` `polish` `info` `weak` `unlikely` `failed`), angle, `path:line`, verdict (`confirmed` `refuted` `static` `desk`, or `untestable (<cause>)` with the verifier's cause), the claim in a few words; a refused row's error says what it needs. A clean run records too, with nothing on stdin: a reviewer's later comment on it is a miss. Keep the run id it prints for step 8.
 
 Every specialist clean → "No findings", no menu. Once the report is printed, delete the patch and every `review-*.md` in the scratchpad, whichever way the run ends: one `rm -f <scratchpad>/<name>` per path, absolute (a `cd` plus a relative path prompts).
 
