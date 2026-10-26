@@ -11,12 +11,27 @@
 # A typed `rtk` / `rtk proxy` / `rtk bypass` prefix is stripped before dippy sees the command:
 # no rule here matches the prefixed form, so `rtk git push` skipped every gate.
 #
+# The first bare `python3` becomes `sandbox python3` through updatedInput, so a
+# call the dippy deny would bounce runs sandboxed instead of costing a round
+# trip. Only a `python3` with no quote, `$`, backtick, `<` or `#` before it is
+# rewritten: past one of those it may sit inside a string, heredoc or comment.
+# A call `rtk hook claude` also rewrites keeps the deny: the two hooks' updatedInputs
+# race, and rtk's, lacking `sandbox`, would run python3 bare.
+#
 # Wired in claude/settings.json under hooks.PreToolUse with matcher "Bash".
 set -euo pipefail
 
 input=$(cat)
+command=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
+sandboxed=$(printf '%s' "$command" |
+  jq -Rrs 'sub("^(?<p>[^\"'"'"'`$<#]*?(^|[;&|(]\\s*))python3(?=\\s|$)"; "\(.p)sandbox python3")')
+if [ "$sandboxed" != "$command" ]; then
+  rtk_exit=0
+  rtk rewrite "$command" >/dev/null 2>&1 || rtk_exit=$?
+  case $rtk_exit in 0 | 3) sandboxed=$command ;; esac
+fi
 out=$(printf '%s' "$input" |
-  jq -c '.tool_input.command |= (. // "" | gsub("(?<p>^|[;&|(]\\s*)rtk\\s+((proxy|bypass)\\s+)?"; "\(.p)"))' |
+  jq -c --arg cmd "$sandboxed" '.tool_input.command = ($cmd | gsub("(?<p>^|[;&|(]\\s*)rtk\\s+((proxy|bypass)\\s+)?"; "\(.p)"))' |
   dippy)
 mode=$(printf '%s' "$input" | jq -r '.permission_mode // empty')
 
@@ -24,6 +39,16 @@ if [ "$mode" = auto ]; then
   keep=$(printf '%s' "$out" | jq -r '.hookSpecificOutput // {} |
     .permissionDecision == "deny" or
     (.permissionDecision == "ask" and (.permissionDecisionReason // "" | test(": Confirm:")))' 2>/dev/null || true)
-  [ "$keep" = true ] || exit 0
+  if [ "$keep" != true ]; then
+    [ "$sandboxed" != "$command" ] || exit 0
+    out='{}'
+  fi
+fi
+
+if [ "$sandboxed" != "$command" ]; then
+  [ -n "$out" ] || out='{}'
+  out=$(printf '%s' "$out" | jq -c --argjson input "$input" --arg cmd "$sandboxed" '
+    .hookSpecificOutput.hookEventName = "PreToolUse" |
+    .hookSpecificOutput.updatedInput = ($input.tool_input | .command = $cmd)')
 fi
 printf '%s\n' "$out"

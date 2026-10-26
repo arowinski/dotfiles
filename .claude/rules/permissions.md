@@ -8,7 +8,7 @@ paths:
 # Permissions
 
 Bash calls resolve in this order (sessions run in auto mode):
-1. `dippy/config` via `bin/dippy-auto` (PreToolUse hook). In auto mode only explicit rules reach Claude Code: every `deny`, and every `ask` whose message starts `Confirm:`. dippy's `allow` and its built-in handlers' asks apply only outside auto mode.
+1. `dippy/config` via `bin/dippy-auto` (PreToolUse hook). In auto mode only explicit rules reach Claude Code: every `deny`, and every `ask` whose message starts `Confirm:`. dippy's `allow` and its built-in handlers' asks apply only outside auto mode. A bare `python3` in command position is rewritten to `sandbox python3` (updatedInput) before dippy checks it, unless rtk also rewrites the call: two updatedInputs race, so that call keeps the deny.
 2. `rtk hook claude` (PreToolUse hook, the rtk binary's own; `rtk init -g` writes `@RTK.md` into `claude/CLAUDE.md`, so diff after one) returns `allow` only when settings.json Bash allows cover every part of the rewritten command, else the rewrite with no decision; it stays silent on a settings.json deny and on commands Claude already prefixed with `rtk`.
 3. `claude/settings.json` `permissions.allow`: approves without the classifier.
 4. Anything else goes to the auto-mode classifier.
