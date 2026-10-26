@@ -1,14 +1,14 @@
 ---
-description: Daily retro analyzing Claude Code usage across projects
+description: Retro analyzing Claude Code usage across projects since the last retro
 argument-hint: [today|yesterday|YYYY-MM-DD]
 disable-model-invocation: true
 ---
 
-Run a daily retrospective on Claude Code usage.
+Run a retrospective on Claude Code usage.
 
 1. Read `~/.claude/retro-log.md` (a summary of older retros, then the last 5 in full) for recurring issues and retired proposals, and `~/.claude/retro-pending.md` for applied fixes awaiting a verdict
-2. Run `claude-retro $ARGUMENTS` (defaults to today)
-3. Analyze the JSON output. If the day was clean, say so and stop.
+2. Run `claude-retro $ARGUMENTS`. With no argument it covers the days after the last `## YYYY-MM-DD` retro entry through today, at most 3 (an entry marked `(out of retro` doesn't count); the output's `days` lists them.
+3. Analyze the JSON output. If the days were clean, say so and stop.
 
 ## Analysis
 
@@ -30,7 +30,7 @@ Don't report stats. Find the 2-3 most notable sessions and explain what happened
 - `interactive.first_call_k_p50`, `subagents.first_call_k`: fixed overhead per session and per agent type (CLAUDE.md, skill and agent listings, `omitClaudeMd`, agent `tools:` lists)
 - `claude-review-ledger runs --since <date>`: per /review run, the main session's calls, cache reads, input growth and minutes, plus tester and second-pass coverage and the run's agent tokens, split by mode (`agents` before the review-fanout workflow, `workflow` after)
 
-**Pending fixes** — every line of `retro-pending.md` whose figure today's data covers gets its figure's two values and a verdict: moved the right way, flat, or worse. Flat or worse is the finding, and its fix gets reverted unless the retro names a reason to keep it. A line older than 14 days that no figure covered gets a verdict from what the retros since saw, or a reason to wait.
+**Pending fixes** — every line of `retro-pending.md` whose figure this run's data covers gets its figure's two values and a verdict (a count over several `days` is divided by their number before it meets a one-day baseline): moved the right way, flat, or worse. Flat or worse is the finding, and its fix gets reverted unless the retro names a reason to keep it. A line older than 14 days that no figure covered gets a verdict from what the retros since saw, or a reason to wait.
 
 **Queries** — `query_samples` are "why did you X" prompts. Design questions as often as overreach, so read each one and classify it by hand; never report `query_signals` as a count.
 

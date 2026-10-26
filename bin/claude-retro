@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Analyze Claude Code daily usage for retro."""
+"""Analyze Claude Code usage for retro: one day, or by default the days since the last retro."""
 
 import fnmatch
 import json
@@ -15,16 +15,31 @@ CLAUDE_DIR = Path.home() / ".claude"
 HISTORY = CLAUDE_DIR / "history.jsonl"
 PROJECTS = CLAUDE_DIR / "projects"
 HOOK_LOG = CLAUDE_DIR / "hook-approvals.log"
+RETRO_LOG = CLAUDE_DIR / "retro-log.md"
 
 MAX_PROMPTS_SHOWN = 10
+MAX_DAYS = 3
+# A log entry like "## 2026-10-24 (out of retro: LSP decision)" was written outside a retro.
+RETRO_HEADER = re.compile(r"^## (\d{4}-\d{2}-\d{2})(?! \(out of retro)", re.MULTILINE)
 
 
-def parse_date(arg):
-    if not arg or arg == "today":
-        return date.today()
+def since_last_retro():
+    """Days after the last retro through today, at most MAX_DAYS; today when a retro already ran."""
+    today = date.today()
+    retros = RETRO_HEADER.findall(RETRO_LOG.read_text()) if RETRO_LOG.exists() else []
+    start = max(date.fromisoformat(d) for d in retros) + timedelta(days=1) if retros else today
+    start = min(max(start, today - timedelta(days=MAX_DAYS - 1)), today)
+    return [start + timedelta(days=i) for i in range((today - start).days + 1)]
+
+
+def parse_days(arg):
+    if not arg:
+        return since_last_retro()
+    if arg == "today":
+        return [date.today()]
     if arg == "yesterday":
-        return date.today() - timedelta(days=1)
-    return date.fromisoformat(arg)
+        return [date.today() - timedelta(days=1)]
+    return [date.fromisoformat(arg)]
 
 
 def is_meta_prompt(prompt):
@@ -32,7 +47,7 @@ def is_meta_prompt(prompt):
     return not stripped or stripped.startswith(("/", "!"))
 
 
-def get_sessions(target):
+def get_sessions(days):
     sessions = {}
     with open(HISTORY) as f:
         for line in f:
@@ -41,7 +56,7 @@ def get_sessions(target):
             except json.JSONDecodeError:
                 continue
             ts = datetime.fromtimestamp(entry["timestamp"] / 1000)
-            if ts.date() != target:
+            if ts.date() not in days:
                 continue
             sid = entry["sessionId"]
             if sid not in sessions:
@@ -229,7 +244,7 @@ def format_run(r):
     return out
 
 
-def collect_skill_runs(path, sid, encoded, target_prefix=None):
+def collect_skill_runs(path, sid, encoded, day_prefixes=None):
     """One run per user-initiated skill: a typed /skill (a `<command-name>` message
     without `<local-command-stdout>`, which marks UI commands) or a Skill tool_use
     with no run open. A run ends at the next real prompt; Skill calls inside it
@@ -310,9 +325,9 @@ def collect_skill_runs(path, sid, encoded, target_prefix=None):
                         open_run["agents"][inp.get("model") or "inherit"] += 1
     close(None)
 
-    # A session can span days; keep the runs that started on the target one.
-    if target_prefix:
-        runs = [r for r in runs if r["start"] and str(r["start"].date()) == target_prefix]
+    # A session can span days; keep the runs that started on the target ones.
+    if day_prefixes:
+        runs = [r for r in runs if r["start"] and str(r["start"].date()) in day_prefixes]
 
     subs = subagent_runs(sid, encoded)
     for r in runs:
@@ -342,12 +357,12 @@ def errors_in(msg):
     return out
 
 
-def analyze_session(sid, project, target_date=None):
+def analyze_session(sid, project, days=None):
     encoded = project.replace("/", "-")
     path = PROJECTS / encoded / f"{sid}.jsonl"
     if not path.exists():
         return {}
-    target_prefix = str(target_date) if target_date else None
+    day_prefixes = tuple(str(d) for d in days) if days else None
 
     tools = defaultdict(int)
     subagent_tools = defaultdict(int)
@@ -369,8 +384,8 @@ def analyze_session(sid, project, target_date=None):
             if e.get("teamName"):
                 teams.add(e["teamName"])
 
-            # A session can span days; count only what happened on the target one.
-            on_day = not target_prefix or e.get("timestamp", "").startswith(target_prefix)
+            # A session can span days; count only what happened on the target ones.
+            on_day = not day_prefixes or e.get("timestamp", "").startswith(day_prefixes)
             msg = e.get("message", {})
             if on_day and (model := msg.get("model")):
                 models[model] += 1
@@ -421,7 +436,7 @@ def analyze_session(sid, project, target_date=None):
                     e = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                if target_prefix and not e.get("timestamp", "").startswith(target_prefix):
+                if day_prefixes and not e.get("timestamp", "").startswith(day_prefixes):
                     continue
                 msg = e.get("message") or {}
                 if msg.get("role") == "assistant" and isinstance(msg.get("content"), list):
@@ -435,7 +450,7 @@ def analyze_session(sid, project, target_date=None):
         "tools": dict(tools),
         "subagent_tools": dict(subagent_tools),
         "skills": dict(skills),
-        "skill_runs": collect_skill_runs(path, sid, encoded, target_prefix),
+        "skill_runs": collect_skill_runs(path, sid, encoded, day_prefixes),
         "tool_error_count": len(tool_errors),
         "tool_errors": tool_errors[:10],
         "models": dict(models),
@@ -545,8 +560,8 @@ def cap_prompts(prompts):
 BASE_CMD = re.compile(r"^((?:git|bundle)\s+[a-z][\w-]*|[a-z][\w-]*)")
 
 
-def parse_hook_log(target):
-    """Parse hook-approvals.log for permission friction on target date.
+def parse_hook_log(days):
+    """Parse hook-approvals.log for permission friction on the target days.
 
     dippy logs its own decision before bin/dippy-auto filters it. In auto mode
     only an ask carrying a "Confirm:" message reaches the user as a prompt; any
@@ -558,7 +573,7 @@ def parse_hook_log(target):
 
     # The hook logs one line per line of a multi-line command, all stamped with
     # the same second, so count events as distinct timestamps, not lines.
-    prefix = str(target)
+    prefixes = tuple(str(d) for d in days)
     ask_cmds = defaultdict(set)
     classifier_cmds = defaultdict(set)
     approved = set()
@@ -567,7 +582,7 @@ def parse_hook_log(target):
 
     with open(HOOK_LOG) as f:
         for line in f:
-            if not line.startswith(prefix):
+            if not line.startswith(prefixes):
                 continue
             stamp = line[:19]
             if "APPROVED:" in line:
@@ -595,7 +610,7 @@ def parse_hook_log(target):
         "top_ask": top(ask_cmds),
         "classifier_count": len(to_classifier),
         "top_classifier": top(classifier_cmds),
-        "unused_allow": unused_allow(target),
+        "unused_allow": unused_allow(days[-1]),
     }
 
 
@@ -605,9 +620,9 @@ CLASSIFIER_DENIAL = re.compile(
 )
 
 
-def classifier_denials(sid, encoded, target):
-    """Auto-mode classifier blocks on target date, in the session and its subagents."""
-    prefix = str(target)
+def classifier_denials(sid, encoded, days):
+    """Auto-mode classifier blocks on the target days, in the session and its subagents."""
+    prefixes = tuple(str(d) for d in days)
     paths = [PROJECTS / encoded / f"{sid}.jsonl"]
     paths += sorted((PROJECTS / encoded / sid / "subagents").glob("agent-*.jsonl"))
     denials = []
@@ -631,7 +646,7 @@ def classifier_denials(sid, encoded, target):
                         inp = block.get("input", {})
                         target_of = inp.get("command") or inp.get("file_path") or ""
                         calls[block.get("id")] = f"{block.get('name', '?')} {target_of}".strip()[:120]
-                    elif block.get("type") == "tool_result" and e.get("timestamp", "").startswith(prefix):
+                    elif block.get("type") == "tool_result" and e.get("timestamp", "").startswith(prefixes):
                         result = block.get("content")
                         if isinstance(result, list):
                             result = next((c.get("text", "") for c in result if isinstance(c, dict)), "")
@@ -696,12 +711,15 @@ def unused_allow(target):
 
 
 def main():
-    target = parse_date(sys.argv[1] if len(sys.argv) > 1 else "today")
-    sessions = get_sessions(target)
+    days = parse_days(sys.argv[1] if len(sys.argv) > 1 else None)
+    day_strs = [str(d) for d in days]
+    sessions = get_sessions(days)
 
     if not sessions:
-        json.dump({"date": str(target), "summary": "No sessions found"}, sys.stdout)
+        json.dump({"days": day_strs, "summary": "No sessions found"}, sys.stdout)
         return
+
+    clock = "%H:%M" if len(days) == 1 else "%m-%d %H:%M"
 
     by_project = defaultdict(lambda: {"user": [], "agent": []})
     all_errors = []
@@ -726,7 +744,7 @@ def main():
 
     for sid, info in sessions.items():
         is_agent, agent_name, team_name = is_agent_session(sid, info["project"])
-        detail = analyze_session(sid, info["project"], target_date=target)
+        detail = analyze_session(sid, info["project"], days=days)
         dur = round((info["end"] - info["start"]).total_seconds() / 60, 1)
 
         capped, work_count, corrections, quality_nags = cap_prompts(info["prompts"])
@@ -756,8 +774,8 @@ def main():
             "outcome": outcome,
             "prompts": capped,
             "prompt_count": work_count,
-            "start": info["start"].strftime("%H:%M"),
-            "end": info["end"].strftime("%H:%M"),
+            "start": info["start"].strftime(clock),
+            "end": info["end"].strftime(clock),
             "duration_min": dur,
             **detail,
         }
@@ -767,7 +785,7 @@ def main():
             s["corrections"] = corrections
         if quality_nags:
             s["quality_nags"] = quality_nags
-        denials = classifier_denials(sid, info["project"].replace("/", "-"), target)
+        denials = classifier_denials(sid, info["project"].replace("/", "-"), days)
         if denials:
             s["classifier_denials"] = len(denials)
             denial_samples.extend({"session": sid[:8], **d} for d in denials)
@@ -829,7 +847,7 @@ def main():
             project_wall_clock[project] = {"from": min(starts), "to": max(ends)}
 
     output = {
-        "date": str(target),
+        "days": day_strs,
         "summary": {
             "user_sessions": user_session_count,
             "agent_sessions": agent_session_count,
@@ -892,7 +910,7 @@ def main():
     if all_errors:
         output["error_samples"] = all_errors[:15]
 
-    output["permissions"] = parse_hook_log(target)
+    output["permissions"] = parse_hook_log(days)
     output["permissions"]["classifier_denials"] = len(denial_samples)
     if denial_samples:
         output["permissions"]["classifier_denial_samples"] = denial_samples[:15]
