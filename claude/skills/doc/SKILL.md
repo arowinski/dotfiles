@@ -20,6 +20,12 @@ Target: `$ARGUMENTS`. A file path runs the workflow on that file. `branch` runs 
 one file at a time, touched docs and comments only; the report lists every file. Empty target → return a
 one-line request for the path instead of guessing.
 
+`check` before the target (`check branch`, `check <path>`) reviews claims only, for someone else's code:
+skip steps 1-7 and run step 8's checks 1-4 on the existing docs, comments, `@spec`s and `@type`s. Return,
+per wrong or stale claim: `path:line`, the claim quoted, what the code does instead (`path:line`), and the
+corrected wording. Style, structure and missing docs are out of scope; a file with no wrong claim gets one
+line saying so.
+
 ## Workflow
 
 ### 1. Classify the module

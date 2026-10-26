@@ -35,6 +35,7 @@ Write the diff once to `<scratchpad>/review-diff.patch`; every agent reads that 
 - **Work item**: `work-item <branch>` for the reviewed branch (the PR's head branch for a PR); only exit 0 is an item, anything else leaves `item`, `design` and `step` null. From the item: its path, the branch's Steps line, and the design the line links (`<ITEM>/<branch>.md`). Read the item's `## Decisions` and `## Ruled out` for step 6.
 - **Ticket**: from the item's Ticket line, the PR title or body (`ENG-\d+` or the project's key), or the branch name (`eng-555`). If found, fetch title, description, acceptance criteria, and comments via Atlassian MCP and write them verbatim to `<scratchpad>/review-ticket.md`: agents read that file, since review-specialist and simplifier have no Atlassian tool.
 - **PR thread**: when the scope is a PR, `gh-comments --all <pr>` (resolved threads included). Step 6 uses it.
+- **Author**: when the scope is a PR, someone else's PR is one whose `gh pr view <pr> --json author -q .author.login` differs from `gh api user -q .login`. Steps 3 and 8 use it.
 - **Doc inventory**, deterministic:
 
   ```
@@ -87,7 +88,7 @@ A check fails → read `failures.md` § Preflight in this skill's folder before 
 - `angles`: every firing angle except docs
 - `exercise`: `false` only when the user chose evidence only, with `skip_reason`
 
-No arg carries a list of settled or do-not-flag items: a finding a user decision already settles is dropped in step 6, where it is counted. When docs fires, invoke `Skill(doc, "branch")` right after the launch; the doc fork runs in the foreground while the workflow runs in the background. Wait for the workflow's completion before step 4.
+No arg carries a list of settled or do-not-flag items: a finding a user decision already settles is dropped in step 6, where it is counted. When docs fires, invoke `Skill(doc, "branch")` right after the launch, or `Skill(doc, "check branch")` on someone else's PR; the doc fork runs in the foreground while the workflow runs in the background. Wait for the workflow's completion before step 4.
 
 ## 4. Gather
 
@@ -98,7 +99,7 @@ The completion notification cuts the workflow's `<result>` short. Read the `<out
 - `tester`: the setup line and one line per behaviour, `works` (via `ui` or `eval`), `broken`, or `untestable`; or `blocked` and no lines when it could not reach the app
 - `coverage`: the conformance and discovery doc coverage, `failed_angles`, and the exercise and verdict tallies
 
-A `blocked` tester → `failures.md` § Tester blocked. Each tester `broken` line becomes a finding, severity by its harm, angle `exercise`, verdict `confirmed`. Map the doc report: each per-file draft becomes one finding at nit severity (`[docs] path`, one line on what changed, draft attached); each unverifiable claim becomes one finding at info. An angle in `failed_angles` returned nothing: name it in the Coverage line.
+A `blocked` tester → `failures.md` § Tester blocked. Each tester `broken` line becomes a finding, severity by its harm, angle `exercise`, verdict `confirmed`. Map the doc report: each per-file draft becomes one finding at nit severity (`[docs] path`, one line on what changed, draft attached); each unverifiable claim becomes one finding at info; from a `check` run, each wrong claim becomes one finding at nit severity (`[docs] path:line`, the corrected wording as its Fix). An angle in `failed_angles` returned nothing: name it in the Coverage line.
 
 ## 5. Verify by experiment
 
@@ -147,4 +148,4 @@ End with one line; the user types the key as the next message:
 
 > Next: `[t]` apply every Strong and Polish finding · `[n]` apply by number · `[s]` /post-review
 
-Your own diff or PR: `[t]` and `[n]`, no `[s]`. Someone else's PR (author from `gh pr view <pr> --json author -q .author.login` differs from `gh api user -q .login`): `[s]` alone; "apply" is refused there, and its findings get no tickets or follow-up work. On your own branch with a work item, real findings outside the reviewed diff go to `<ITEM>/follow-ups.md` beside the item, one line each with evidence. On `t` or `n`: apply each chosen finding in the main session from its Fix field, doc drafts included, run the narrowest matching test after each, show one diff at the end, and record the fixes that landed with `claude-review-ledger applied <run id> <n,n,...>`. Skip a fix that would change intended behaviour or reach well outside the reviewed diff, and say which and why instead of arguing with the finding. A typed action word ("apply", "post") picks the matching key where the menu offers it.
+Your own diff or PR: `[t]` and `[n]`, no `[s]`. Someone else's PR (step 2's Author): `[s]` alone; "apply" is refused there, and its findings get no tickets or follow-up work. On your own branch with a work item, real findings outside the reviewed diff go to `<ITEM>/follow-ups.md` beside the item, one line each with evidence. On `t` or `n`: apply each chosen finding in the main session from its Fix field, doc drafts included, run the narrowest matching test after each, show one diff at the end, and record the fixes that landed with `claude-review-ledger applied <run id> <n,n,...>`. Skip a fix that would change intended behaviour or reach well outside the reviewed diff, and say which and why instead of arguing with the finding. A typed action word ("apply", "post") picks the matching key where the menu offers it.
