@@ -118,7 +118,7 @@ def run_single_query(query, skill_name, skill_description, timeout, project_root
     )
 
     cmd = ["claude", "-p", query, "--output-format", "stream-json",
-           "--verbose", "--include-partial-messages"]
+           "--verbose", "--include-partial-messages", "--no-session-persistence"]
     if model:
         cmd.extend(["--model", model])
     cmd.extend(["--effort", _os.environ["SKILL_EVAL_EFFORT"]])
@@ -254,7 +254,7 @@ def default_fixture(workdir):
 def run_claude(prompt, cwd, model, effort, timeout=300):
     """One direct run, no probe command file. Returns (text, skills_loaded)."""
     cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose",
-           "--include-partial-messages", "--effort", effort]
+           "--include-partial-messages", "--no-session-persistence", "--effort", effort]
     if model:
         cmd.extend(["--model", model])
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
