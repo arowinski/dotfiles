@@ -1,6 +1,6 @@
 ---
 name: review-specialist
-description: Reviews a diff through the angle its prompt names. Spawned by the review and triage-review skills only.
+description: Reviews a diff through the angle its prompt names. Spawned by the review, triage-review and post-review skills only.
 tools: Bash, Read
 model: opus
 effort: high

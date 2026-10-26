@@ -29,7 +29,7 @@ Source priority:
 
 For each finding capture: file path, line number on the PR head ref, category (security / bug / perf / etc., per Step 4) and severity (blocker / major / nit / polish / info), the claim, the suggested change or question.
 
-`/review` produces structured findings (Claim / Evidence / Reasoning / Fix, plus the verifier verdict). Draft the comment body from Evidence and Reasoning. Keep each finding's report number and the run id `/review` printed when it recorded the run; Step 8 records against them.
+`/review` produces structured findings (Claim / Evidence / Reasoning / Fix, plus the verifier verdict). Draft the comment body from Evidence and Reasoning. Keep each finding's report number and the run id `/review` printed when it recorded the run; Step 9 records against them.
 
 ### Step 3: Plausibility check
 
@@ -94,7 +94,15 @@ Each comment must:
 
 Avoid imperatives ("you should", "this must"), praise filler ("nice, but..."), and preambles before the question.
 
-### Step 6: Build the review payload
+### Step 6: Check the drafts
+
+The drafts get checked by fresh eyes before the preview: the session that kept a finding is the one least able to see it fail. One `review-specialist` agent gets the repo path, the PR URL, base and head, the ticket's text and comments when the PR names one, and per comment its number, `path:line` and full draft, plus this angle:
+
+"Check of drafted PR review comments at the PR head. Return one verdict per comment, in place of the findings format: holds, moot or unclear, each with evidence. Holds: every claim in the comment is true at the head. Moot: a claim is false; the code follows a project rule or a sibling module's pattern (name it); or the PR body, a PR thread (`gh-comments --all <pr>`, resolved threads included) or the ticket already raised or settled the point. Unclear: what the author, reading it cold beside the diff, would misread or have to ask back. Read the cited code and its callers, and the `CLAUDE.md` files from the repo root up to `~` (you start without them). Evidence per verdict: `path:line`, the thread or ticket comment, or the command and its output. Non-scope: defects no comment raises."
+
+A moot comment goes to Dropped with its evidence. An unclear one goes to a fresh `writer` with the brief, the draft and the verdict, and the redraft is checked again. Done when every comment in the preview holds.
+
+### Step 7: Build the review payload
 
 One payload, one POST. Not one POST per comment.
 
@@ -112,7 +120,7 @@ The payload has no `body`: inline comments carry the content, and a summary is f
 
 `line` refers to the line on the PR head ref (RIGHT side, default). Set `"side": "LEFT"` only when commenting on a deleted line.
 
-### Step 7: Preview (REQUIRED, STOP HERE)
+### Step 8: Preview (REQUIRED, STOP HERE)
 
 Print the review in chat in this shape, ordered highest-severity first:
 
@@ -134,7 +142,7 @@ Then stop. The user replies one of:
 
 Do not POST until the reply is `post` or `approve`.
 
-### Step 8: Post
+### Step 9: Post
 
 Pipe the JSON payload via heredoc and extract the review URL:
 
