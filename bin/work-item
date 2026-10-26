@@ -9,6 +9,8 @@
 #
 #   work-item              # the current branch's item
 #   work-item <branch>
+#   work-item list         # every item, tab-separated: status, item, branches,
+#                          # follow-ups count, first open Next line
 #
 # Exit 0: one item, its path on stdout.
 # Exit 1: none. A branch that looks like a ticket ID gets the path its item would
@@ -16,7 +18,74 @@
 #         repo prints nothing.
 # Exit 2: several items list the branch; prints each.
 #
+# list marks a Steps branch merged (its PR merged), open (a local or remote branch
+# exists) or gone, and an item finished when no branch is open; finished items
+# come last.
 set -euo pipefail
+
+list_items() {
+  local dir=$1 prs file item follow parsed kind b rest pr pr_state state branches next open_branch
+  # One call for every PR; the newest PR of a head branch comes first.
+  prs=$(gh pr list --state all --limit 1000 --json headRefName,number,state \
+    --jq '.[] | "\(.headRefName)\t\(.number)\t\(.state)"' 2>/dev/null || true)
+
+  local open_rows=() finished_rows=()
+  for file in "$dir"/*.md; do
+    [[ -f $file ]] || continue
+    item=${file##*/}
+    item=${item%.md}
+    follow=0
+    [[ -f $dir/$item/follow-ups.md ]] && follow=$(grep -c '^- ' "$dir/$item/follow-ups.md" || true)
+    parsed=$(awk '
+      /^## / { h = $0; sub(/[ \t]+$/, "", h); next }
+      /^- / && (h == "## Steps" || h == "## Next") {
+        l = $0; gsub(/`/, "", l); sub(/^- /, "", l)
+        b = l; sub(/[ :].*/, "", b)
+        if (h == "## Steps") {
+          pr = ""
+          if (match(l, /PR #[0-9]+/)) pr = substr(l, RSTART + 4, RLENGTH - 4)
+          print "S\t" b "\t" pr
+        } else { a = l; sub(/^[^:]*: */, "", a); print "N\t" b "\t" a }
+      }' "$file")
+    branches=""
+    open_branch=()
+    while IFS=$'\t' read -r kind b rest; do
+      [[ $kind == S ]] || continue
+      IFS=$'\t' read -r pr pr_state < <(awk -F'\t' -v b="$b" '$1 == b { print $2 "\t" $3; exit }' <<<"$prs") || true
+      pr=${pr:-$rest}
+      if [[ ${pr_state:-} == MERGED ]]; then
+        state=merged
+      elif git rev-parse --verify --quiet "refs/heads/$b" >/dev/null || [[ -n $(git branch -r --list "origin/$b") ]]; then
+        state=open
+        open_branch+=("$b")
+      else
+        state=gone
+      fi
+      branches+="${branches:+, }$b${pr:+ #$pr} ($state)"
+    done <<<"$parsed"
+    next=""
+    while IFS=$'\t' read -r kind b rest; do
+      [[ $kind == N ]] || continue
+      if [[ " ${open_branch[*]-} " == *" $b "* ]]; then
+        next="$b: $rest"
+        break
+      fi
+    done <<<"$parsed"
+    if ((${#open_branch[@]})) || [[ -z $branches ]]; then
+      open_rows+=("open"$'\t'"$item"$'\t'"${branches:--}"$'\t'"$follow"$'\t'"$next")
+    else
+      finished_rows+=("finished"$'\t'"$item"$'\t'"$branches"$'\t'"$follow"$'\t'"-")
+    fi
+  done
+  printf '%s\n' ${open_rows[@]+"${open_rows[@]}"} ${finished_rows[@]+"${finished_rows[@]}"}
+}
+
+if [[ ${1:-} == list ]]; then
+  common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 1
+  [[ -d $common/claude/work ]] || exit 0
+  list_items "$common/claude/work"
+  exit 0
+fi
 
 branch=${1:-$(git branch --show-current 2>/dev/null || true)}
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 1
