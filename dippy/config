@@ -35,6 +35,8 @@ allow /usr/bin/git log
 allow /usr/bin/git show
 allow /usr/bin/git apply --check
 allow git checkout
+allow git merge-tree
+allow bin/rails graphql:schema:validate
 
 # Filesystem
 allow touch
@@ -221,6 +223,7 @@ allow mise doctor
 allow tmux
 allow smug
 allow rubocop
+allow shellcheck
 allow bundle show
 allow bundle info
 allow bundle outdated
