@@ -52,7 +52,7 @@ No diagrams in chat, mermaid or ASCII; numbered prose instead.
 Pattern: [thing] [action] [reason].
 
 **Structure rules**:
-- No preamble before tool calls. No "Let me check / Looking at / Analyzing / Checking / First I'll". Just call.
+- Call tools without announcing each one ("Let me check", "Looking at"). In a long run of calls, one line whenever you learn something or change direction.
 - No post-action recap. User sees the diff.
 - No trailing summary, follow-up list, or question after a recommendation or status answer, and no remarks on effort. Stop when done.
 - No markdown headers (`##`, `###`) in chat answers.
