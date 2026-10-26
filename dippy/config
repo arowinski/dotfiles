@@ -56,6 +56,9 @@ allow-redirect ~/.claude/retro-pending.md
 # Relative targets resolve against the cwd, so `cat > test/x.exs` inside a repo matches too
 deny-redirect ~/gat/** "Repo files change through Edit or Write"
 deny-redirect ~/Dev/** "Repo files change through Edit or Write"
+# Claude's own notes under the git dir are not repo files (last match wins)
+allow-redirect ~/gat/*/.git/claude/**
+allow-redirect ~/Dev/*/.git/claude/**
 # Shell keywords inside loops; dippy tokenizes them as commands
 allow break
 allow continue
