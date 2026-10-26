@@ -2,7 +2,7 @@
 name: review
 description: Multi-agent review of a diff or PR, when asked to review or sent a PR link. A quick question about a change: check it directly. Docs-only: clear-writing.
 argument-hint: [PR number or link, path, ref range, or empty for uncommitted]
-allowed-tools: Bash(git:*), Bash(gh:*), Bash(find:*), Bash(wc:*), Bash(mix:*), Bash(work-item:*), Write, Bash(bundle exec rspec:*), Bash(claude-review-ledger:*), Agent, Workflow, Read, Edit, Skill, ToolSearch, mcp__atlassian__getJiraIssue, mcp__tidewave__project_eval
+allowed-tools: Bash(git:*), Bash(gh:*), Bash(find:*), Bash(wc:*), Bash(mix:*), Bash(work-item:*), Write, Bash(bundle exec rspec:*), Bash(claude-review-ledger:*), Bash(review-callers:*), Agent, Workflow, Read, Edit, Skill, ToolSearch, mcp__atlassian__getJiraIssue, mcp__tidewave__project_eval
 ---
 
 # Review
@@ -31,6 +31,7 @@ Write the diff once to `<scratchpad>/review-diff.patch`; every agent reads that 
 
 - **Size**: added + removed lines in the patch. Under 50 is a *small* diff.
 - **Languages**: extensions of changed files.
+- **Callers**: with `.ex`/`.exs` in the diff, `review-callers <review tree> <patch> > <scratchpad>/review-callers.md`: the call sites of every Elixir function the diff changes or removes, so the specialists and verifiers stop searching for them one by one. Step 6's caller checks start from it too.
 - **Work item**: `work-item <branch>` for the reviewed branch (the PR's head branch for a PR); only exit 0 is an item, anything else leaves `item`, `design` and `step` null. From the item: its path, the branch's Steps line, and the design the line links (`<ITEM>/<branch>.md`). Read the item's `## Decisions` and `## Ruled out` for step 6.
 - **Ticket**: from the item's Ticket line, the PR title or body (`ENG-\d+` or the project's key), or the branch name (`eng-555`). If found, fetch title, description, acceptance criteria, and comments via Atlassian MCP and write them verbatim to `<scratchpad>/review-ticket.md`: agents read that file, since review-specialist and simplifier have no Atlassian tool.
 - **PR thread**: when the scope is a PR, `gh-comments --all <pr>` (resolved threads included). Step 6 uses it.
@@ -78,6 +79,7 @@ A check fails → read `failures.md` § Preflight in this skill's folder before 
 - `tree`, `patch`: the review tree and the patch path
 - `refs`: `<branch> <base sha>..<head sha>`, the commits the patch was cut from; `<branch> HEAD..working tree` for uncommitted changes
 - `ticket`: the ticket file path or null; `pr`: the PR number or null
+- `callers`: the callers file path or null
 - `item`, `design`: the work item and design paths or null; `step`: the branch's Steps line or null, so agents judge the diff against this branch's part of the item
 - `size`: `"small"` or `"not small"`; `languages`: the changed files' extensions
 - `docs`: the doc list as `[{path, words}]`

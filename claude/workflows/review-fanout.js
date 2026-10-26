@@ -15,7 +15,7 @@ export const meta = {
 // args, built by the review skill (steps 1-3):
 //   tree, patch: absolute paths; refs: the branch and base..head the patch was cut from;
 //   ticket, item, design: file paths or null; step: the branch's line in the work item's
-//   Steps or null; pr: number or null;
+//   Steps or null; pr: number or null; callers: review-callers output path or null;
 //   size: "small" | "not small"; languages: extensions; docs: [{path, words}];
 //   angles: the firing angles, docs excluded; exercise: false skips tester and verifier,
 //   with skip_reason.
@@ -49,7 +49,7 @@ const ANGLES = {
   },
   correctness: {
     agentType: 'review-specialist',
-    scope: "Correctness: edge cases, off-by-one, error handling, nil/empty handling, test gaps, local naming (variables, private functions, locals). Two audits on top: for every line the diff deletes or replaces, name the invariant it enforced and find where the new code re-establishes it (a removed guard, a dropped error path, a narrowed validation, a deleted test is a finding when nothing does); for every changed function, find its callers with `rg -n` and check the change against each call site (new precondition, changed return shape, new exception, ordering dependency) and its callees for a parallel change in the same diff. For every changed public function, find its test: a new branch with none, or a vacuous test, is a finding. A test is vacuous when it would still pass with the change reverted: it only checks \"doesn't raise\", supplies the value the code should produce, or refutes with no positive twin. An external call inside a transaction (another service's API, an email, an enqueue outside the database) is a finding when a failure after it rolls back the local rows but not the call's effect, or the call's failure aborts local work it doesn't belong to: name the state the two sides disagree on. Efficiency weighs the same call's cost. Non-scope: security, architecture, acceptance criteria.",
+    scope: "Correctness: edge cases, off-by-one, error handling, nil/empty handling, test gaps, local naming (variables, private functions, locals). Two audits on top: for every line the diff deletes or replaces, name the invariant it enforced and find where the new code re-establishes it (a removed guard, a dropped error path, a narrowed validation, a deleted test is a finding when nothing does); for every changed function, take its callers from the Callers file (`rg -n` when there is none, or for what its header says it cannot see) and check the change against each call site (new precondition, changed return shape, new exception, ordering dependency) and its callees for a parallel change in the same diff. For every changed public function, find its test: a new branch with none, or a vacuous test, is a finding. A test is vacuous when it would still pass with the change reverted: it only checks \"doesn't raise\", supplies the value the code should produce, or refutes with no positive twin. An external call inside a transaction (another service's API, an email, an enqueue outside the database) is a finding when a failure after it rolls back the local rows but not the call's effect, or the call's failure aborts local work it doesn't belong to: name the state the two sides disagree on. Efficiency weighs the same call's cost. Non-scope: security, architecture, acceptance criteria.",
   },
   acceptance: {
     agentType: 'review-specialist',
@@ -181,12 +181,16 @@ const RECHECK = {
 // Read refuses a file over 25K tokens unless allow_large is set, so agents paged through big patches.
 const patchLine = `Patch: ${A.patch}; read it whole in one Read call with allow_large: true.`
 const refsLine = `Diff: ${A.refs || 'unknown'}.`
+const callersLine = A.callers
+  ? `Callers: ${A.callers}, the call sites of every Elixir function the diff changes or removes. Take callers from it instead of searching; search only for what its header says it cannot see.`
+  : ''
 
 const where = [
   `Repo: ${A.tree}, a git worktree; run every command from there, never cd to another repo.`,
   `${patchLine} ${refsLine} Size: ${A.size || 'unknown'}. Languages: ${(A.languages || []).join(', ') || 'none'}.`,
   `Design: ${A.design || 'none'}. Work item: ${A.item || 'none'}. This branch's step: ${A.step || 'none'}. Ticket file: ${A.ticket || 'none'}.`,
-].join('\n')
+  callersLine,
+].filter(Boolean).join('\n')
 
 function docList(kind) {
   const docs = A.docs || []
@@ -283,7 +287,7 @@ if (A.exercise === false) {
   if (findings.length) {
     const pass1 = await safe('verifier pass 1', agent(
       [
-        `Review tree: ${A.tree}. ${refsLine} Pass 1, not a mutation pass. Settle each finding below by experiment and return one verdict per id through the structured output (cause for untestable; the exact command and the decisive output lines).`,
+        `Review tree: ${A.tree}. ${refsLine} ${callersLine} Pass 1, not a mutation pass. Settle each finding below by experiment and return one verdict per id through the structured output (cause for untestable; the exact command and the decisive output lines).`,
         'Findings (JSON):',
         JSON.stringify(findings.map(brief)),
       ].join('\n\n'),
@@ -322,7 +326,7 @@ if (A.exercise === false) {
   if (left.length) {
     const mutation = await safe('mutation pass', agent(
       [
-        `Review tree: ${A.tree}. ${refsLine} This is a mutation pass. Pass 1 left the findings below static or untestable; its verdict and notes come with each. Decide which an eval or an edit-and-run settles, and run those; return one verdict per id through the structured output.`,
+        `Review tree: ${A.tree}. ${refsLine} ${callersLine} This is a mutation pass. Pass 1 left the findings below static or untestable; its verdict and notes come with each. Decide which an eval or an edit-and-run settles, and run those; return one verdict per id through the structured output.`,
         'Findings with pass 1 results (JSON):',
         JSON.stringify(left.map(f => ({ ...brief(f), pass1: { verdict: f.verdict || 'none', cause: f.cause, command: f.command, output: f.output } }))),
       ].join('\n\n'),

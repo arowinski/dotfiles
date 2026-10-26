@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""Callers of every Elixir function a patch changes or removes, as markdown for /review agents.
+
+  review-callers TREE PATCH
+
+TREE is the review tree, PATCH a unified diff whose paths are relative to it. The output opens
+with what the search covers (COVERAGE below); a def counts as changed when a changed line falls
+inside its body.
+"""
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+COVERAGE = (
+    "Each def, defp, defmacro or defdelegate the diff changes or removes, with its call sites in .ex, .exs, "
+    ".heex, .eex and .leex files: qualified calls, calls through `alias` (`as:`, `{}` groups, a parent module), "
+    "`import` (honouring `only:`, and imports a `use` macro injects, through nested `use`), local calls, captures, "
+    "`Mod, :fun` pairs (apply, MFA tuples), defdelegate, `<Mod.fun>` and `<.fun>` components, and ExMachina "
+    "`insert(:name)` for a `name_factory`. A template takes the aliases and imports of the module it compiles into: "
+    "`x_live.ex` beside `x_live.html.heex`, or `dir.ex` for `dir/*`. Not seen: aliases a `use` macro injects, a "
+    "module named in `use` through an alias, a module held in a variable. All arities of a name are listed together. "
+    "A removed function's callers still reference it in the review tree. No callers on a callback or entry point "
+    "means its framework calls it."
+)
+ELIXIR = (".ex", ".exs", ".heex", ".eex", ".leex")
+TEMPLATES = (".heex", ".eex", ".leex")
+SITES_SHOWN = 25
+DEF = re.compile(r"^(\s*)(defp|defmacrop|defguardp|def|defmacro|defguard|defdelegate)\s+([a-z_][a-zA-Z0-9_]*[?!]?)(?=[\s(,]|$)")
+MODULE = re.compile(r"^(\s*)defmodule\s+([A-Z][\w.]*)\s+do\b")
+ALIAS = re.compile(r"^\s*alias\s+([A-Z][\w.]*|__MODULE__)(?:\.\{([^}]*)\})?(?:\s*,\s*as:\s*([A-Z]\w*))?")
+IMPORT = re.compile(r"^\s*import\s+([A-Z][\w.]*)(?:\s*,\s*only:\s*\[([^\]]*)\])?")
+USE = re.compile(r"^\s*use\s+([A-Z][\w.]*)")
+SPEC = re.compile(r"^\s*@(spec|callback|macrocallback)\b")
+PRIVATE = {"defp", "defmacrop", "defguardp"}
+# ExMachina reaches `user_factory` only through `insert(:user)` and its siblings.
+FACTORY_CALLS = r"(?:insert|build|insert_list|build_list|insert_pair|build_pair|params_for|string_params_for|params_with_assocs|string_params_with_assocs)"
+
+
+def parse_patch(text):
+    """{path: changed new-side lines}, {path: old-side text of a deleted file}, {path: removed def names}."""
+    changed, deleted, removed = {}, {}, {}
+    old = new = None
+    o_line = n_line = 0
+    for line in text.splitlines():
+        if line.startswith("--- "):
+            old = line[6:] if line.startswith("--- a/") else None
+            continue
+        if line.startswith("+++ "):
+            new = line[6:] if line.startswith("+++ b/") else None
+            if new is None and old:
+                deleted[old] = []
+            continue
+        m = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
+        if m:
+            o_line, n_line = int(m.group(1)), int(m.group(2))
+            continue
+        if line.startswith("+") and new:
+            changed.setdefault(new, set()).add(n_line)
+            n_line += 1
+        elif line.startswith("-") and old:
+            if old in deleted:
+                deleted[old].append(line[1:])
+            d = DEF.match(line[1:])
+            if d:
+                removed.setdefault(old, set()).add(d.group(3))
+            o_line += 1
+        elif line.startswith(" "):
+            o_line += 1
+            n_line += 1
+    return changed, {p: "\n".join(ls) for p, ls in deleted.items()}, removed
+
+
+def body_end(lines, start, indent):
+    """Last line of the def starting at `start`: its `end`, or the line before the next one at its indent."""
+    for j in range(start, len(lines)):
+        s = lines[j]
+        if not s.strip() or len(s) - len(s.lstrip()) > indent or s.lstrip().startswith(")"):
+            continue
+        return j + 1 if s.strip() == "end" else j
+    return len(lines)
+
+
+def definitions(text):
+    """[(line, last line, kind, name, module)] for every def, module nesting followed by indentation."""
+    lines = text.splitlines()
+    out, stack = [], []
+    for i, line in enumerate(lines, 1):
+        m = MODULE.match(line)
+        if m:
+            indent = len(m.group(1))
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            name = m.group(2) if not stack else f"{stack[-1][1]}.{m.group(2)}"
+            stack.append((indent, name))
+            continue
+        d = DEF.match(line)
+        if d:
+            indent = len(d.group(1))
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            if stack:
+                out.append((i, body_end(lines, i, indent), d.group(2), d.group(3), stack[-1][1]))
+    return out
+
+
+def references(text, module):
+    """Names a file can call `module` by, and whether it imports it (None, or the only: names)."""
+    refs, imported = {module}, None
+    aliases = {}
+    for line in text.splitlines():
+        a = ALIAS.match(line)
+        if a:
+            base, group, as_name = a.groups()
+            targets = [f"{base}.{g.strip()}" for g in group.split(",") if g.strip()] if group else [base]
+            for t in targets:
+                if t.startswith("__MODULE__"):
+                    continue
+                aliases[as_name if as_name and not group else t.rsplit(".", 1)[-1]] = t
+        i = IMPORT.match(line)
+        if i and i.group(1) == module:
+            imported = only_names(i.group(2))
+    for name, full in aliases.items():
+        if module == full:
+            refs.add(name)
+        elif module.startswith(full + "."):
+            refs.add(name + module[len(full):])
+    return refs, imported
+
+
+def only_names(only):
+    return {n.split(":")[0].strip() for n in only.split(",")} if only else set()
+
+
+def merge_only(a, b):
+    """Union of two import scopes, where None is not imported and an empty set is everything."""
+    if a is None or b is None:
+        return b if a is None else a
+    return set() if not a or not b else a | b
+
+
+def injectors(tree, module, text_of):
+    """{module whose `use` injects an import of `module`: the only: names, empty for all}.
+
+    An import counts inside any def body of a module that defines `__using__`, which covers both
+    `quote` in `__using__` itself and Phoenix's `def html do quote ...` dispatch; a `use` of an
+    injector there makes that module an injector too.
+    """
+    found, frontier = {}, [module]
+    while frontier:
+        target = frontier.pop()
+        for path in files_naming(tree, target.rsplit(".", 1)[-1]):
+            if not path.endswith((".ex", ".exs")):
+                continue
+            text = text_of(path)
+            if "__using__" not in text:
+                continue
+            lines = text.splitlines()
+            defs = definitions(text)
+            using = {d[4] for d in defs if d[3] == "__using__"}
+            for start, last, _, _, owner in defs:
+                if owner not in using:
+                    continue
+                for line in lines[start - 1:last]:
+                    i, u = IMPORT.match(line), USE.match(line)
+                    if i and target == module and i.group(1) == module:
+                        scope = only_names(i.group(2))
+                    elif u and u.group(1) == target and target in found:
+                        scope = found[target]
+                    else:
+                        continue
+                    before = found.get(owner)
+                    found[owner] = merge_only(before, scope)
+                    if found[owner] != before:
+                        frontier.append(owner)
+    return found
+
+
+def used_imports(text, injected):
+    """Import scope of the modules a file's `use` lines inject, as in references()."""
+    scope = None
+    for line in text.splitlines():
+        u = USE.match(line)
+        if u and u.group(1) in injected:
+            scope = merge_only(scope, injected[u.group(1)])
+    return scope
+
+
+def call_patterns(name, refs, local):
+    n = re.escape(name)
+    pats = []
+    for r in refs:
+        r = re.escape(r)
+        pats += [rf"(?<![\w.]){r}\.{n}(?![\w?!])", rf"(?<![\w.]){r}\s*,\s*:{n}(?![\w?!])", rf"\bto:\s*{r}\b.*"]
+    if local:
+        pats += [rf"(?<![\w.:]){n}\s*\(", rf"\|>\s*{n}(?![\w?!])", rf"&{n}/\d", rf"<\.{n}(?![\w?!])"]
+    if name.endswith("_factory"):
+        pats.append(rf"\b{FACTORY_CALLS}\(\s*:{re.escape(name[: -len('_factory')])}\b")
+    return re.compile("|".join(pats))
+
+
+def sites(path, text, name, refs, local, def_lines):
+    pat = call_patterns(name, refs, local)
+    delegate = re.compile(rf"defdelegate\s+{re.escape(name)}\b")
+    out = []
+    for i, line in enumerate(text.splitlines(), 1):
+        if (path, i) in def_lines or SPEC.match(line):
+            continue
+        m = pat.search(line)
+        if not m or (m.group(0).startswith("to:") and not delegate.search(line)):
+            continue
+        out.append(f"{path}:{i}: `{line.strip()[:160]}`")
+    return out
+
+
+def files_naming(tree, word):
+    r = subprocess.run(["rg", "-l", "-w", "--fixed-strings", word, *[f"-g*{e}" for e in ELIXIR]],
+                       cwd=tree, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    return set(r.stdout.split())
+
+
+def template_files(tree):
+    r = subprocess.run(["rg", "--files", *[f"-g*{e}" for e in TEMPLATES]],
+                       cwd=tree, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    return set(r.stdout.split())
+
+
+def template_owner(tree, path):
+    """The module a template compiles into: `x_live.ex` beside `x_live.html.heex`, or `dir.ex` for `dir/*`."""
+    p = Path(path)
+    for owner in (p.parent / f"{p.name.split('.')[0]}.ex", p.parent.with_suffix(".ex")):
+        if (tree / owner).is_file():
+            return str(owner)
+    return None
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("tree", type=Path)
+    p.add_argument("patch", type=Path)
+    args = p.parse_args()
+    tree = args.tree.resolve()
+    changed, deleted, removed = parse_patch(args.patch.read_text())
+
+    targets = {}  # (module, name) -> {"kind", "where", "state", "path"}
+    def_lines = set()
+    texts = {}
+
+    def text_of(path):
+        if path not in texts:
+            f = tree / path
+            texts[path] = f.read_text(errors="replace") if f.is_file() else deleted.get(path, "")
+        return texts[path]
+
+    for path in sorted(set(changed) | set(deleted) | set(removed)):
+        if not path.endswith((".ex", ".exs")):
+            continue
+        new_defs = definitions(text_of(path)) if path not in deleted else []
+        def_lines.update((path, d[0]) for d in new_defs)
+        # A changed @doc, @spec or alias sits outside every body and changes no caller's behaviour.
+        for ln in sorted(changed.get(path, ())):
+            for line, last, kind, name, module in new_defs:
+                if line <= ln <= last:
+                    targets.setdefault((module, name), {"kind": kind, "where": f"{path}:{line}", "state": "changed", "path": path})
+        old_defs = definitions(deleted[path]) if path in deleted else []
+        still = {d[3] for d in new_defs}
+        for _, _, kind, name, module in old_defs:
+            targets.setdefault((module, name), {"kind": kind, "where": path, "state": "removed", "path": path})
+        for name in removed.get(path, ()):
+            if name not in still and new_defs:
+                module = new_defs[0][4]
+                targets.setdefault((module, name), {"kind": "def", "where": path, "state": "removed", "path": path})
+
+    print("# Callers of the functions this diff changes\n")
+    print(f"Built by `review-callers` from the review tree. {COVERAGE}\n")
+    if not targets:
+        print("No Elixir function changed.")
+        return
+
+    templates = template_files(tree)
+    injections = {}
+    for (module, name), t in sorted(targets.items()):
+        public = t["kind"] not in PRIVATE
+        found = []
+        # The module's last segment is in every file that reaches it by any alias form.
+        files = {t["path"]}
+        if public and module not in injections:
+            injections[module] = injectors(tree, module, text_of)
+        injected = injections.get(module, {})
+        if public:
+            files |= files_naming(tree, module.rsplit(".", 1)[-1])
+            for m in injected:
+                files |= files_naming(tree, m.rsplit(".", 1)[-1])
+            files |= {p for p in templates if template_owner(tree, p) in files}
+        if name.endswith("_factory"):
+            files |= files_naming(tree, name[: -len("_factory")])
+        for path in sorted(files):
+            text = text_of(path)
+            if not text:
+                continue
+            owner = template_owner(tree, path) if path.endswith(TEMPLATES) else None
+            scope = text_of(owner) if owner else text
+            refs, imported = references(scope, module) if public else (set(), None)
+            imported = merge_only(imported, used_imports(scope, injected))
+            if path.endswith(TEMPLATES):
+                refs.add(module.rsplit(".", 1)[-1])
+            own = path == t["path"]
+            if own:
+                refs.add("__MODULE__")
+            local = own or (imported is not None and (not imported or name in imported))
+            found += sites(path, text, name, refs, local, def_lines if own else set())
+        print(f"## {module}.{name} ({t['kind']}, {t['where']}), {t['state']}\n")
+        if not found:
+            print("No callers found.\n")
+            continue
+        # A private function's callers sit in the file its reviewers read anyway; agents
+        # carry this file through every later turn, so line numbers are enough there.
+        if not public:
+            print(f"Local calls at lines {', '.join(s.split(':')[1] for s in found)}.\n")
+            continue
+        for s in found[:SITES_SHOWN]:
+            print(f"- {s}")
+        if len(found) > SITES_SHOWN:
+            print(f"- {len(found) - SITES_SHOWN} more, in: {', '.join(sorted({s.split(':')[0] for s in found[SITES_SHOWN:]}))}")
+        print()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

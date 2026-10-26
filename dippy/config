@@ -176,6 +176,7 @@ allow claude-retro
 allow claude-review-ledger
 allow claude-usage
 allow claude-workflow-cost
+allow review-callers
 allow claude-panes
 allow tmux-ws-running
 allow gh-comments
