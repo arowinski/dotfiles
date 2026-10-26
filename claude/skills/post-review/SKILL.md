@@ -79,6 +79,8 @@ One `writer` agent drafts every comment body. Its brief carries, per kept findin
 
 Every redraft ("make it more concise", "drop the second one", "shorter") goes to a fresh `writer` with the brief, the current drafts and the request; a finding pulled back from Dropped joins the brief with the same fields. A revision changes length or content, never the rules. Comment text the user supplies is used verbatim, with no writer.
 
+Then count each writer draft's words (`wc -w`), after the first draft and after every redraft: any comment over 100 goes to a fresh `writer` with the brief and the drafts, to cut it to the question and its one why sentence, before Step 6 or the re-shown preview.
+
 Each comment must:
 
 - Default shape: question first, then a sentence on WHY you're asking, grounded in concrete evidence. Examples:
