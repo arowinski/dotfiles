@@ -16,8 +16,10 @@ confirmed refuted static desk, or "untestable (<cause>)"; a correctness,
 security, efficiency, or acceptance finding is refused as static or desk.
 
 Run inside Claude Code, add also records what each review agent the run
-spawned ran at (effort, model, turns, minutes, input tokens), read from the
-session's subagent transcripts; stats --by-effort compares those levels.
+spawned ran at (effort, model, turns, minutes, input tokens, estimated output
+tokens), read from the session's subagent transcripts; stats --by-effort
+compares those levels, reading output from the transcripts for runs recorded
+before add stored it.
 
 runs reads the transcripts, not the ledger: per /review run (the review skill's
 start to its `claude-review-ledger add`), the main session's calls, cache reads,
@@ -35,6 +37,8 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
+
+from output_estimate import Calls
 
 LEDGER = Path.home() / ".claude" / "review-ledger.jsonl"
 PROJECTS = Path.home() / ".claude" / "projects"
@@ -128,8 +132,9 @@ def local_time(ts):
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
 
 
-def review_agents(session, after):
-    """Per review agent type, what the session's subagents first active after `after` ran at.
+def review_agents(session, after, before=None):
+    """Per review agent type, what the session's subagents first active after `after`
+    (and not after `before`) ran at.
 
     A transcript repeats an API message once per content block, so turns and
     tokens count each message id once."""
@@ -137,6 +142,7 @@ def review_agents(session, after):
     for path in PROJECTS.glob(f"*/{session}/subagents/**/agent-*.jsonl"):
         kind, efforts, models, times, seen = None, Counter(), Counter(), [], set()
         fresh = cache_read = 0
+        written = Calls()
         with open(path) as f:
             for line in f:
                 try:
@@ -148,6 +154,8 @@ def review_agents(session, after):
                 kind = e.get("attributionAgent", kind)
                 times.append(local_time(e["timestamp"]))
                 msg = e.get("message") or {}
+                if msg.get("id"):
+                    written.add(msg)
                 if msg.get("id") in seen:
                     continue
                 seen.add(msg.get("id"))
@@ -156,10 +164,11 @@ def review_agents(session, after):
                 u = msg.get("usage") or {}
                 fresh += (u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0)
                 cache_read += u.get("cache_read_input_tokens") or 0
-        if kind not in REVIEW_AGENTS or not times or (after and min(times) <= after):
+        if (kind not in REVIEW_AGENTS or not times or (after and min(times) <= after)
+                or (before and min(times) > before)):
             continue
         k = kinds.setdefault(kind, {"efforts": Counter(), "models": Counter(), "agents": 0,
-                                    "turns": 0, "minutes": 0.0, "fresh": 0, "cache_read": 0})
+                                    "turns": 0, "minutes": 0.0, "fresh": 0, "cache_read": 0, "output": 0})
         k["efforts"] += efforts
         k["models"] += models
         k["agents"] += 1
@@ -169,6 +178,7 @@ def review_agents(session, after):
         k["minutes"] += sum(g for g in gaps if g < IDLE_MINUTES)
         k["fresh"] += fresh
         k["cache_read"] += cache_read
+        k["output"] += sum(written.output(i) for i in seen if i)
     return {
         kind: {
             "effort": k["efforts"].most_common(1)[0][0],
@@ -178,6 +188,7 @@ def review_agents(session, after):
             "minutes": round(k["minutes"], 1),
             "fresh": k["fresh"],
             "cache_read": k["cache_read"],
+            "output": k["output"],
         }
         for kind, k in kinds.items()
     }
@@ -199,11 +210,32 @@ def cmd_add(args):
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     if session:
         runs, _ = load()
-        previous = [datetime.fromisoformat(r["at"]) for r in runs.values() if r.get("session") == session]
         entry["session"] = session
-        entry["agents"] = review_agents(session, max(previous, default=None))
+        entry["agents"] = run_agents(session, now, [r["at"] for r in runs.values() if r.get("session") == session])
     append(entry)
     print(run)
+
+
+def run_agents(session, at, session_ats):
+    """The review agents of the session's run recorded at `at`: those first active after the
+    session's previous run, given every run's `at` in the session."""
+    previous = (datetime.fromisoformat(a) for a in session_ats)
+    return review_agents(session, max((p for p in previous if p < at), default=None), before=at)
+
+
+def sessions_by_output(run_ids):
+    """The main session of each run recorded before add stored one, found by the run id its
+    `claude-review-ledger add` printed."""
+    if not run_ids:
+        return {}
+    out = subprocess.run(["rg", "-o", "--with-filename", "--glob", "*.jsonl", "--max-depth", "2",
+                          r'"stdout":"\d{8}-\d{6}', str(PROJECTS)], capture_output=True, text=True).stdout
+    found = {}
+    for line in out.splitlines():
+        path, _, match = line.rpartition(":\"stdout\":\"")
+        if match in run_ids:
+            found[match] = Path(path).stem
+    return found
 
 
 def cmd_applied(args):
@@ -232,17 +264,31 @@ def finders(angle):
     return out
 
 
-def by_effort(window, applied):
+def by_effort(window, applied, runs):
     rows = defaultdict(lambda: {"runs": 0, "shown": 0, "applied": 0, "verdicts": 0, "tested": 0,
-                                "turns": [], "minutes": [], "fresh": []})
+                                "turns": [], "minutes": [], "fresh": [], "output": []})
+    sessions = {r["run"]: r["session"] for r in runs.values() if r.get("session")}
+    sessions.update(sessions_by_output({r["run"] for r in runs.values() if "session" not in r}))
+    session_ats = defaultdict(list)
+    for run_id, session in sessions.items():
+        session_ats[session].append(runs[run_id]["at"])
     for run in window:
         took = applied.get(run["run"], set())
-        for kind, a in run.get("agents", {}).items():
+        agents = run.get("agents", {})
+        output = {kind: a["output"] / a["agents"] for kind, a in agents.items() if "output" in a}
+        session = sessions.get(run["run"])
+        if len(output) < len(agents) and session:
+            at = datetime.fromisoformat(run["at"])
+            again = run_agents(session, at, session_ats[session])
+            output = {kind: a["output"] / a["agents"] for kind, a in again.items()}
+        for kind, a in agents.items():
             row = rows[(kind, a["effort"])]
             row["runs"] += 1
             row["turns"].append(a["turns"] / a["agents"])
             row["minutes"].append(a["minutes"] / a["agents"])
             row["fresh"].append(a["fresh"] / a["agents"])
+            if kind in output:
+                row["output"].append(output[kind])
             for f in run["findings"]:
                 if kind == "verifier":
                     row["verdicts"] += 1
@@ -254,24 +300,25 @@ def by_effort(window, applied):
     print(f"runs: {len(window)}, with recorded agents: {recorded}, with an applied record:"
           f" {sum(r['run'] in applied for r in window)} (a run without one counts as nothing applied)")
     print("found = findings shown per run; tested = share of findings the verifier settled by experiment;"
-          " per agent = median over runs")
+          " per agent = median over runs; out = estimated output, over the runs whose transcripts remain")
     print(f"{'agent':<18}{'effort':<8}{'runs':>5}{'found':>7}{'applied':>8}{'tested':>7}"
-          f"{'turns/agent':>12}{'min/agent':>10}{'fresh k/agent':>14}")
+          f"{'turns/agent':>12}{'min/agent':>10}{'fresh k/agent':>14}{'out k/agent':>12}")
     for (kind, effort), row in sorted(rows.items()):
         n = row["runs"]
         found = "-" if kind == "verifier" else f"{row['shown'] / n:.1f}"
         rate = f"{row['applied'] / row['shown']:.0%}" if row["shown"] else "-"
         tested = f"{row['tested'] / row['verdicts']:.0%}" if row["verdicts"] else "-"
         med = statistics.median
+        out = f"{med(row['output']) / 1000:.1f}" if row["output"] else "-"
         print(f"{kind:<18}{effort:<8}{n:>5}{found:>7}{rate:>8}{tested:>7}"
-              f"{med(row['turns']):>12.0f}{med(row['minutes']):>10.1f}{med(row['fresh']) / 1000:>14.0f}")
+              f"{med(row['turns']):>12.0f}{med(row['minutes']):>10.1f}{med(row['fresh']) / 1000:>14.0f}{out:>12}")
 
 
 def cmd_stats(args):
     runs, applied = load()
     window = [r for r in runs.values() if in_window(r, args.since, args.until)]
     if args.by_effort:
-        return by_effort(window, applied)
+        return by_effort(window, applied, runs)
     by_angle = defaultdict(lambda: defaultdict(int))
     for run in window:
         took = applied.get(run["run"], set())
