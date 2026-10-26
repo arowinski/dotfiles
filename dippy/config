@@ -53,6 +53,9 @@ allow-redirect /dev/null
 allow-redirect ~/.claude/jobs/**
 allow-redirect ~/.claude/retro-log.md
 allow-redirect ~/.claude/retro-pending.md
+# Relative targets resolve against the cwd, so `cat > test/x.exs` inside a repo matches too
+deny-redirect ~/gat/** "Repo files change through Edit or Write"
+deny-redirect ~/Dev/** "Repo files change through Edit or Write"
 # Shell keywords inside loops; dippy tokenizes them as commands
 allow break
 allow continue
