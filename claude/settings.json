@@ -369,7 +369,8 @@
   "enabledPlugins": {
     "skill-creator@claude-plugins-official": false,
     "cc-plugin-diff@builtin": false,
-    "cc-plugin-telemetry@builtin": false
+    "cc-plugin-telemetry@builtin": false,
+    "elixir-lsp@skills-dir": false
   },
   "extraKnownMarketplaces": {},
   "sandbox": {
