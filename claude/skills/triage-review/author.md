@@ -29,8 +29,6 @@ First read the branch's work item (`work-item <branch>`; only its exit 0 names o
 
 Only **Fix** produces action in this skill.
 
-**Reviewer-facing text**: before writing any push-back/clarify reasoning, or any reply draft the user asks for mid-flow, load `Skill(clear-writing)` + `Skill(human-writing)` first, for peer voice, question-shaped wording, no AI tells. This skill never posts replies or comments; it only drafts the text for the user. Reply text the user supplies is used verbatim. Replies live inside inline threads; a point with no thread gets its answer in chat, never as a top-level PR comment.
-
 ### 5. Present the action plan
 
 Show one table:

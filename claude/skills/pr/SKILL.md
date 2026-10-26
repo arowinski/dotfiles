@@ -1,7 +1,7 @@
 ---
 name: pr
 description: Create or edit a pull request: "open/draft a PR", "update/improve the PR description".
-allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git branch:*), Bash(git remote:*), Bash(git push:*), Bash(git symbolic-ref:*), Bash(git rev-parse:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh repo view:*), Read, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
+allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git branch:*), Bash(git remote:*), Bash(git push:*), Bash(git symbolic-ref:*), Bash(git rev-parse:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh repo view:*), Read, Agent, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
 ---
 
 # PR
@@ -37,7 +37,7 @@ An explicit PR number or URL in the request overrides this: edit that one.
 ### Step 3: Check for PR template
 
 1. Check `.github/pull_request_template.md` (or `PULL_REQUEST_TEMPLATE.md`) from repo root; use `git rev-parse --show-toplevel`, don't rely on cwd.
-2. Found? Fill each section with its share of the body: the problem and why in the motivation/context section, the approach and its decisions in the changes section (one bullet per behaviour change, not per file). Delete only a section with nothing true to say (e.g. Visual QA with no frontend changes).
+2. Found? Its path goes in the writer's brief (Step 4); `body.md` says how its sections are filled.
 
 ### Step 4: Generate title and body
 
@@ -47,40 +47,7 @@ An explicit PR number or URL in the request overrides this: edit that one.
    - Imperative mood ("Add feature", "Fix bug")
    - No code identifiers: file paths, atoms, module/function names, snake_case, backtick tokens. Paraphrase to prose (`:retry_outbox` → "the outbox retry flag"); code tokens belong in the body where context exists
 
-2. Body: **invoke `Skill(clear-writing)` and `Skill(human-writing)` before drafting**, and follow both. Context unclear? Ask user first.
-
-   The body exists to make review faster and to answer WHY when someone reaches this PR via git blame later. The diff shows WHAT; the body may contain only what the diff can't show:
-   - The problem and why now (mandatory, 1-3 sentences; this opens the body)
-   - An approach decision and its tradeoff
-   - Breaking change + migration path
-   - Deliberate non-goals ("X deferred to follow-up"), but only a design choice a reader would be surprised by from the diff; "not built yet" / placeholders are scope the diff already shows, cut them
-   - For big diffs, a reading guide ("the real change is `foo.ex`; the rest is mechanical rename")
-
-   Banned:
-   - File-by-file change inventories, restating the diff, implementation narration ("first extracted, then...")
-   - "Also updates tests/formatting": never mention tests unless they're the main change
-   - Meta-headers that address the reviewer ("Worth a reviewer's eye", "Note for reviewers", "Please pay attention to"). State the decision directly. The reading guide is the one exception, written as a plain fact, never as a heading aimed at the reviewer.
-   - A leading H1 (`# Title`) that repeats the PR title: GitHub renders the title already; open with the first real section
-   - "Part N / roadmap" sequencing ("Part 2 adds X, Part 3 wires it in") and "Stacked on #N" / base-branch plumbing: name the concrete consumer instead ("the importer will map them to…"); stacking goes in `--base`, not the body
-   - Private/local/spike branch names reviewers can't see: describe the design without anchoring it to the branch
-
-   Example:
-   - Not: "This PR adds FooWorker, updates the schema, refactors bar.ex, and adds tests."
-   - Yes, the problem and the approach as separate blocks:
-
-     ```markdown
-     Events stuck in the outbox after deploys because the drain job died with the pod.
-
-     This moves draining to `FooWorker` (Oban, unique per aggregate), so retries survive restarts. The schema change is additive; safe to roll back.
-     ```
-
-   Form:
-   - Default ~100 words; exceed only for breaking changes, migration notes, or the reading guide
-   - Bullets only when 3+ of the facts above exist; otherwise prose
-   - Third person, present tense ("This adds...", not "I added...")
-   - Backticks for code refs
-   - One block per role: the problem, the approach, the decisions list. One paragraph = one line (GitHub renders a single newline as a break), and a blank line between every two blocks (paragraphs, lists, headings, images); adjacent lines render as one wall.
-   - Jira fetched? Don't restate the ticket; the link carries it. Describe what the diff actually did and why, not what the ticket assumed would be done: when the implementation diverged from the ticket's planned approach or ACs, the body follows the diff, not the ticket.
+2. Body: one `writer` agent drafts it. Context unclear? Ask the user first. Its brief carries the facts, never prose to polish: the problem and why now, the approach and its tradeoff, any breaking change or migration step, any deliberate non-goal, for a big diff which file holds the real change, the ticket link, the head SHA for any code link, the template's path (Step 3), and in edit mode the current body with the human-written parts to keep. Tell it to follow `body.md` in this skill's folder (give the absolute path). The writer sees nothing else of this session, so a fact missing from the brief is missing from the body; it marks a gap `[?: ...]` instead of guessing, and a gap goes back to the user or the diff before Step 5.
 
 ### Step 5: Interactive confirmation (REQUIRED, DO NOT SKIP)
 
@@ -93,7 +60,7 @@ An explicit PR number or URL in the request overrides this: edit that one.
    apply it." (edit mode). Not a yes/no question: a plain "yes" has no defined meaning here.
    An explicit imperative ("create", "update", "go", "push it", "do it") = confirmed.
    Assent ("ok", "sure", "yes", "looks fine") is not a go; ask once more.
-   Any other reply = edit request: apply it to the title or body, re-show, return to 2.
+   Any other reply = edit request: a title edit you make; a body edit goes to a fresh `writer` with the brief, the current body and the request. Re-show, return to 2.
 
 ### Step 6: Create or update the PR (WAIT for Step 5 explicit confirmation; DO NOT accept empty responses)
 

@@ -2,7 +2,7 @@
 name: post-review
 description: Post a review on someone else's PR: pick the findings worth posting ("anything worth posting/commenting on?") and post them as one review with inline comments.
 argument-hint: [pr-number-or-url]
-allowed-tools: Bash(gh-comments:*), Bash(gh api:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git diff:*), Bash(git log:*), Bash(claude-review-ledger:*), Read, Skill
+allowed-tools: Bash(gh-comments:*), Bash(gh api:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git diff:*), Bash(git log:*), Bash(claude-review-ledger:*), Read, Agent
 ---
 
 # Post Review
@@ -75,9 +75,9 @@ If you can't write the comment in one sentence the author can act on, drop it. B
 
 ### Step 5: Draft each comment as a question
 
-**REQUIRED**: Before drafting any comment text, load BOTH the `clear-writing` skill AND the `human-writing` skill via the Skill tool, and apply both to every comment body.
+One `writer` agent drafts every comment body. Its brief carries, per kept finding, its number, `path:line`, the claim, the evidence and the why, and the verifier's verdict, plus the PR URL and head SHA for links, and tells it to follow the comment rules in this step (give this file's absolute path, § Step 5). The writer sees nothing else of this session: what the brief leaves out, the comment leaves out.
 
-**Every redraft goes through the same check.** "Make it more concise", "drop the second one", "shorter" and every other revision request is a change of length, never a license to drop the rules. Before showing a revised draft, walk the loaded checklists over it again, in particular human-writing's rule on file paths and links, the one this skill's drafts break most often. If the rules scrolled out of context, reload the skills rather than working from memory of them.
+Every redraft ("make it more concise", "drop the second one", "shorter") goes to a fresh `writer` with the brief, the current drafts and the request; a finding pulled back from Dropped joins the brief with the same fields. A revision changes length or content, never the rules. Comment text the user supplies is used verbatim, with no writer.
 
 Each comment must:
 
