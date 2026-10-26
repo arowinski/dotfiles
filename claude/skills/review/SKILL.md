@@ -62,7 +62,7 @@ Write the diff once to `<scratchpad>/review-diff.patch`; every agent reads that 
 | simplification | always |
 | efficiency | always |
 | altitude | always |
-| docs | `.ex`/`.exs` in diff |
+| docs | `.ex` in diff |
 
 The `review-fanout` workflow (`~/.claude/workflows/review-fanout.js`) runs steps 3 to 5 for every angle but docs, which runs here through `/doc`.
 
