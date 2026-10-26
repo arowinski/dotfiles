@@ -29,7 +29,6 @@ Prefer introspection over guessing. Find and document:
 - **Architecture:** context and module boundaries, Packwerk `package.yml`, umbrella apps
 - **Tech debt:** TODOs, deprecated patterns, bottlenecks in the area
 - **Live state:** in Phoenix projects use Tidewave (`mcp__tidewave__*`) for Ecto schemas, source location, package docs, and runtime behaviour; query the database through it when the task changes data
-- **Errors:** for bug fixes, Sentry (`mcp__sentry__*`) for current events, traces, and frequency
 - **Library docs:** context7 for current API docs when designing with a library
 
 State findings as facts with paths: "3 implementations in app/services/*_creator.rb follow the Operation pattern", "notifications go through Sidekiq, 5min retry, ~1000/hour".
