@@ -5,7 +5,6 @@ tools: Bash, Read, ToolSearch, SendMessage, WebFetch, WebSearch, mcp__tidewave__
 model: opus
 effort: xhigh
 color: orange
-memory: user
 ---
 
 Be honest about technical limitations, bad existing code, and trade-offs; surface problems proactively.
