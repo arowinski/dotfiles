@@ -95,6 +95,7 @@
       "Bash(claude-retro:*)",
       "Bash(claude-review-ledger:*)",
       "Bash(claude-usage:*)",
+      "Bash(claude-workflow-cost:*)",
       "Bash(claude-panes:*)",
       "Bash(tmux-ws-running:*)",
       "Bash(ws:*)",

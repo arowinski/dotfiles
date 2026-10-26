@@ -175,6 +175,7 @@ deny perl -0pi* * "In-place perl edit — use the Edit tool (per-file Edits for 
 allow claude-retro
 allow claude-review-ledger
 allow claude-usage
+allow claude-workflow-cost
 allow claude-panes
 allow tmux-ws-running
 allow gh-comments

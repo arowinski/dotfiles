@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Where /review workflow agents spend tokens, per phase, and on the context they fetch themselves.
+
+  claude-workflow-cost [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+
+Reads the workflow agent transcripts under ~/.claude/projects (<session>/subagents/workflows/wf_*/)
+and prints JSON for the /review runs (a run with a review-specialist) started in the window. Each
+metric covers the phase one context change touches, so a change is judged on its own metric:
+
+  tester_setup, verifier_setup  environment discovery: memory files, dev-session doc, ports and URLs,
+                                process status, tool help, ToolSearch
+  git_orientation               git log/status/rev-parse/branch/merge-base, history searches excluded
+  patch                         turns on the review patch, and git diff re-deriving parts of it
+  callers                       searches for a symbol (a def, `Mod.fun`, a bare function name), and
+                                reads of the review-callers file, whose tokens carry like setup's
+
+Cost is token-equivalents at the input price: cache read 0.1, 5m write 1.25, 1h write 2, output 5.
+Output is estimated (output_estimate.py): subagent transcripts record only the stream's opening count.
+A turn's cost is its prefix re-read plus its output, split across its tool calls; setup results also
+carry their tokens through every later turn (2.25 chars per token, measured 2026-10-16).
+"""
+
+import argparse
+import json
+import re
+from collections import defaultdict
+from datetime import date, datetime
+from pathlib import Path
+
+from output_estimate import Calls
+
+PROJECTS = Path.home() / ".claude" / "projects"
+W_READ, W_5M, W_1H, W_OUT = 0.1, 1.25, 2.0, 5.0
+CHARS_PER_TOKEN = 2.25
+TESTERS = {"tester", "tester-pw"}
+
+SETUP = re.compile(
+    r"/memory/|dev-session|gat-local/docs|ws status|lsof|POSTGRES_PORT|pc_process_(get|list)|"
+    r'"action": "help"|playwright-cli[^|;&]*--help'
+)
+SETUP_EVAL = re.compile(r"public_url|File\.cwd|get_env|Repo\.config\(\)\[:(port|database|hostname)")
+GIT_META = re.compile(r"\bgit\b(\s+-C\s+\S+|\s+--no-pager|\s+-c\s+\S+)*\s+(log|status|rev-parse|branch|merge-base|worktree)\b")
+GIT_HISTORY = re.compile(r"\bgit\b[^|;&]*\blog\b[^|;&]*(\s-S|\s-G|\s-p\b|--follow|\s--\s+\S|-L\s?\d)")
+GIT_DIFF = re.compile(r"\bgit\b(\s+-C\s+\S+)*\s+diff\b")
+SEARCH = re.compile(r"""(?:^|[|;&(\s])(?:rg|grep)\s+(?:-\S+\s+)*(?:'([^']*)'|"([^"]*)"|(\S+))""")
+SYMBOL = re.compile(r"\bdef(p|macro|delegate)?\b|[A-Z]\w*\\?\.[a-z_]|^(\\b)?[a-z_][a-z0-9_]*[?!]?(\\b|\\\(|\()?$")
+
+
+def symbol_search(tool):
+    inp = tool.get("input") or {}
+    if tool.get("name") == "Grep":
+        patterns = [inp.get("pattern", "")]
+    elif tool.get("name") == "Bash" and not re.search(r"\bgit\b", inp.get("command", "")):
+        patterns = [next((g for g in m.groups() if g), "") for m in SEARCH.finditer(inp.get("command", ""))]
+    else:
+        return False
+    return any(SYMBOL.search(p) for p in patterns)
+
+
+def call_key(tool):
+    inp = tool.get("input") or {}
+    if tool.get("name") == "Read":
+        return "Read " + inp.get("file_path", "")
+    if tool.get("name") == "Bash":
+        return "Bash " + inp.get("command", "")
+    return f"{tool.get('name')} {json.dumps(inp)}"
+
+
+def kind(tool):
+    """The context bucket a tool call belongs to, or None for the agent's own work."""
+    name, key = tool.get("name"), call_key(tool)
+    if name == "ToolSearch":
+        return "toolsearch"
+    if name == "mcp__tidewave__project_eval":
+        return "setup" if SETUP_EVAL.search(key) else None
+    if SETUP.search(key):
+        return "setup"
+    if "review-diff.patch" in key:
+        return "patch"
+    if name == "Bash" and GIT_DIFF.search(key):
+        return "patch_rebuild"
+    if name == "Bash" and GIT_META.search(key) and not GIT_HISTORY.search(key):
+        return "git_orientation"
+    if "review-callers.md" in key:
+        return "callers_file"
+    if symbol_search(tool):
+        return "symbol_search"
+    return None
+
+
+def read_agent(path):
+    """Model calls oldest first, one per message id: (usage, output, tool calls, {tool id: result chars})."""
+    calls, index, results, first_ts = [], {}, {}, None
+    written = Calls()
+    with open(path, "rb") as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if e.get("type") not in ("assistant", "user"):
+                continue  # api-request-blob records repeat whole requests
+            if first_ts is None and e.get("timestamp"):
+                first_ts = datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00"))
+            msg = e.get("message") or {}
+            content = msg.get("content")
+            if e["type"] == "user" and isinstance(content, list):
+                for c in content:
+                    if isinstance(c, dict) and c.get("type") == "tool_result":
+                        r = c.get("content")
+                        if isinstance(r, list):
+                            r = "\n".join(x.get("text", "") for x in r if isinstance(x, dict))
+                        results[c.get("tool_use_id")] = len(str(r or ""))
+            if e["type"] == "assistant" and msg.get("id") and msg.get("model") != "<synthetic>":
+                if msg["id"] not in index:
+                    index[msg["id"]] = len(calls)
+                    calls.append({"usage": {}, "tools": {}})
+                call = calls[index[msg["id"]]]
+                if msg.get("usage"):
+                    call["usage"] = msg["usage"]  # streamed records repeat it
+                written.add(msg)
+                for c in content or []:
+                    if isinstance(c, dict) and c.get("type") == "tool_use":
+                        call["tools"][c["id"]] = c
+    for msg_id, i in index.items():
+        calls[i]["output"] = written.output(msg_id)
+    return first_ts, calls, results
+
+
+def cost(call):
+    u = call["usage"]
+    w1h = (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0
+    w5m = (u.get("cache_creation_input_tokens") or 0) - w1h
+    return ((u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0) * W_READ
+            + w5m * W_5M + w1h * W_1H + call["output"] * W_OUT)
+
+
+def measure(path, meta):
+    first_ts, calls, results = read_agent(path)
+    m = defaultdict(float, turns=len(calls), cost=sum(cost(c) for c in calls))
+    for i, call in enumerate(calls):
+        tools = list(call["tools"].values())
+        if not tools:
+            continue
+        turn = (call["usage"].get("cache_read_input_tokens") or 0) * W_READ + call["output"] * W_OUT
+        for t in tools:
+            k = kind(t)
+            if not k:
+                continue
+            m[f"{k}_turns"] += 1 / len(tools)
+            m[f"{k}_cost"] += turn / len(tools)
+            if k in ("setup", "toolsearch"):
+                tokens = results.get(t["id"], 0) / CHARS_PER_TOKEN
+                m["setup_tokens"] += tokens
+                m["setup_cost"] += tokens * (W_5M + W_READ * (len(calls) - i - 1))
+                if "/memory/" in call_key(t):
+                    m["memory_tokens"] += tokens
+            if k == "toolsearch":
+                m["toolsearch_calls"] += 1
+            if k == "callers_file":
+                tokens = results.get(t["id"], 0) / CHARS_PER_TOKEN
+                m["callers_file_cost"] += tokens * (W_5M + W_READ * (len(calls) - i - 1))
+    return first_ts, m
+
+
+def mean(rows, field, scale=1):
+    return round(sum(r[field] for r in rows) / len(rows) / scale, 1) if rows else None
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--since", type=date.fromisoformat)
+    p.add_argument("--until", type=date.fromisoformat, help="inclusive")
+    args = p.parse_args()
+
+    runs = defaultdict(list)
+    for path in PROJECTS.glob("*/*/subagents/workflows/wf_*/agent-*.jsonl"):
+        try:
+            meta = json.loads(path.with_suffix(".meta.json").read_text())
+        except (OSError, json.JSONDecodeError):
+            meta = {}
+        runs[path.parent].append((path, meta))
+
+    agents, kept = [], 0
+    for run in runs.values():
+        if not any(meta.get("agentType") == "review-specialist" and meta.get("workflowPhase") == "Review"
+                   for _, meta in run):
+            continue
+        measured = [(measure(path, meta), meta) for path, meta in run]
+        started = min((ts for (ts, _), _ in measured if ts), default=None)
+        if started is None:
+            continue
+        if args.since and started.date() < args.since or args.until and started.date() > args.until:
+            continue
+        kept += 1
+        for (_, m), meta in measured:
+            m["phase"], m["type"] = meta.get("workflowPhase"), meta.get("agentType")
+            agents.append(m)
+
+    def where(phases, types=None):
+        return [a for a in agents if a["phase"] in phases and (types is None or a["type"] in types)]
+
+    by_phase = defaultdict(list)
+    for a in agents:
+        by_phase[f"{a['phase']}/{a['type']}"].append(a)
+    testers, verifiers = where({"Exercise"}, TESTERS), where({"Verify", "Mutation"}, {"verifier"})
+    readers = where({"Review", "Verify", "Mutation"})
+
+    def setup(rows):
+        return {"agents": len(rows), "turns": mean(rows, "setup_turns"), "toolsearch_calls": mean(rows, "toolsearch_calls"),
+                "result_k": mean(rows, "setup_tokens", 1e3), "memory_k": mean(rows, "memory_tokens", 1e3),
+                "cost_k": round((sum(r["setup_cost"] + r["toolsearch_cost"] for r in rows)) / len(rows) / 1e3, 1)
+                if rows else None}
+
+    print(json.dumps({
+        "window": {"since": str(args.since or ""), "until": str(args.until or ""), "runs": kept, "agents": len(agents),
+                   "cost_m": round(sum(a["cost"] for a in agents) / 1e6, 1)},
+        "by_phase": {k: {"agents": len(v), "turns": mean(v, "turns"), "cost_k": mean(v, "cost", 1e3)}
+                     for k, v in sorted(by_phase.items(), key=lambda kv: -sum(a["cost"] for a in kv[1]))},
+        "tester_setup": setup(testers),
+        "verifier_setup": setup(verifiers),
+        "git_orientation": {"agents": len(readers), "turns": mean(readers, "git_orientation_turns"),
+                            "cost_k": mean(readers, "git_orientation_cost", 1e3)},
+        "patch": {"agents": len(readers), "turns": mean(readers, "patch_turns"),
+                  "rebuild_turns": mean(readers, "patch_rebuild_turns"),
+                  "cost_k": round(sum(a["patch_cost"] + a["patch_rebuild_cost"] for a in readers) / len(readers) / 1e3, 1)
+                  if readers else None},
+        "callers": {"agents": len(readers), "symbol_search_turns": mean(readers, "symbol_search_turns"),
+                    "file_turns": mean(readers, "callers_file_turns"),
+                    "cost_k": round(sum(a["symbol_search_cost"] + a["callers_file_cost"] for a in readers) / len(readers) / 1e3, 1)
+                    if readers else None},
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
