@@ -1,7 +1,7 @@
 ---
 name: pr
 description: Create or edit a pull request: "open/draft a PR", "update/improve the PR description".
-allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git branch:*), Bash(git remote:*), Bash(git push:*), Bash(git symbolic-ref:*), Bash(git rev-parse:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh repo view:*), Read, Agent, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
+allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git branch:*), Bash(git remote:*), Bash(git push:*), Bash(git symbolic-ref:*), Bash(git rev-parse:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh pr view:*), Bash(gh repo view:*), Read, Agent, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
 ---
 
 # PR
@@ -27,12 +27,9 @@ An explicit PR number or URL in the request overrides this: edit that one.
 3. `git log origin/<base>..HEAD`: commit history
 4. **Identify the single most important change**: the PR's primary purpose
 
-### Step 2: Detect title pattern
+### Step 2: Find the ticket
 
-1. `gh pr list --limit 10 --json title`: recent PRs
-2. Identify prefix/ticket patterns, extract ticket from branch name
-3. Pattern found but no ticket in branch? Ask user.
-4. Ticket found? Fetch Jira for motivation/rationale.
+Extract the ticket from the branch name; found, fetch Jira for motivation/rationale.
 
 ### Step 3: Check for PR template
 
@@ -41,10 +38,9 @@ An explicit PR number or URL in the request overrides this: edit that one.
 
 ### Step 4: Generate title and body
 
-1. Title (follow detected pattern):
+1. Title:
    - **Mention single most important thing in PR**
-   - Apply ticket prefix if pattern exists
-   - Imperative mood ("Add feature", "Fix bug")
+   - Plain imperative ("Add feature", "Fix bug"), bare: no `feat(x):`, ticket id or stack marker (`[ENG-1150 1/3]`), whatever recent PRs carry
    - No code identifiers: file paths, atoms, module/function names, snake_case, backtick tokens. Paraphrase to prose (`:retry_outbox` → "the outbox retry flag"); code tokens belong in the body where context exists
 
 2. Body: one `writer` agent drafts it. Context unclear? Ask the user first. Its brief carries the facts, never prose to polish: the problem and why now, the approach and its tradeoff, any breaking change or migration step, any deliberate non-goal, for a big diff which file holds the real change, the ticket link, the head SHA for any code link, the template's path (Step 3), and in edit mode the current body with the human-written parts to keep. Tell it to follow `body.md` in this skill's folder (give the absolute path). The writer sees nothing else of this session, so a fact missing from the brief is missing from the body; it marks a gap `[?: ...]` instead of guessing, and a gap goes back to the user or the diff before Step 5.
