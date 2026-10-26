@@ -21,7 +21,7 @@ When the PR author is the user, it's author side. Otherwise, filter to the comme
 
 **Reviewer side MUST use `gh-comments --all <pr-number>`.** The default hides resolved threads, which are usually the handled ones, so the plain call biases the answer toward "not addressed".
 
-Then check whether HEAD is the PR's head branch (`gh pr view <pr> --json headRefName`, compare against the branch `git status` reports):
+Then check whether HEAD is the PR's head branch (`gh pr view <pr> --json headRefName,headRefOid`, compare against the branch `git status` reports):
 
-- **Author side**: must match, since steps 3 and 7 read and edit the working tree. If it doesn't, stop and tell the user to check the PR out.
+- **Author side**: must match, since steps 3 and 7 read and edit the working tree. If it doesn't and `git status --porcelain` is empty, `git switch <headRefName>` (after `git fetch`, so a missing local branch is created from `origin/<headRefName>`), confirm `git rev-parse HEAD` equals the PR's `headRefOid`, and announce the switch in one line. A dirty tree, a branch checked out in another worktree, or a HEAD that doesn't equal `headRefOid`: stop and say which.
 - **Reviewer side**: a checkout is nice, not required. Off the branch, work from `gh pr diff` and `gh pr view` and say so in the evidence column; don't read working-tree files and present them as the PR's state.
