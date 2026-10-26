@@ -20,6 +20,7 @@ Reject and rewrite if the draft contains:
 - "Let me know if you have questions"
 - Sophisticated vocabulary when plain works: utilize → use, implement → build/add/fix, demonstrate → show, facilitate → help, ascertain → check, subsequent → next, prior to → before, commence → start, terminate → stop, instantiate → create, invoke → call, execute → run, perform → do. Fancy words read machine-generated; plain words read peer.
 - Corporate deflection: "the team", "stakeholders", or other abstractions standing in for the person who made the call. Write as the dev: "we" or a subjectless imperative ("Revisit when Rails retires the feature"). "The team will revisit..." reads like a press release.
+- Process narration as an opener ("I looked into it", "Dug into it", "Turns out", "After checking"). Open with the finding.
 - A colon joining two clauses ("Yes: the client refreshes it"). Write two sentences, or join with `so` / `but`.
 - `'s` standing for "has" ("the only place that's always had it" reads as "is"). Spell out `has`; `'s` for "is" stays.
 
