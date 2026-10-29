@@ -256,6 +256,7 @@
     "defaultMode": "auto"
   },
   "model": "opus[1m]",
+  "cleanupPeriodDays": 90,
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "dataviz": "user-invocable-only",
