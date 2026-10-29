@@ -1,62 +1,27 @@
 ---
 name: commit
 description: Make or change commits: commit, split, amend, fixup, absorb, squash, write or check the message, also as one step of a bigger ask (amend and push, commit and PR, rebase the stack).
-allowed-tools: Bash(git-commit-context:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git absorb:*), Read
+allowed-tools: Bash(git-commit-context:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git absorb:*), Bash(git switch:*), Read
 ---
 
 # Commit
 
-## Workflow
+One commit, one intent; its message names the change and, when the diff can't show it, why.
 
-1. **Read the context.** `git-commit-context` returns status, diffs, and the last 10 subjects in one call. Treat the log as the style spec: prefix convention, subject shape, and, from `git log -10 --format='%s%n%b'` since the subjects carry no bodies, whether bodies are normal here.
-2. **Check the gate.** Formatter applied, pre-commit tests/lint green. If the gate failed, stop and report.
-3. **Split, then stage.** See below.
-4. **Consider amend or absorb.** Unless the request already names amend or absorb, ask first:
-   - Last commit unpushed and this change belongs to it? Amend.
-   - Change fixes a specific earlier unpushed commit on the branch? `git absorb --and-rebase`; on a stacked branch, `--base` is the parent branch's tip.
-   - Pushed branch: a new commit on top. Amend or absorb only once the user accepts the force-push.
+1. **Read the context.** `git-commit-context` gives status, diffs, and the last 10 subjects; `git log -10 --format='%s%n%b'` shows whether bodies are normal here.
+2. **Check the gate.** Formatter applied, pre-commit tests/lint green; if not, stop and report.
+3. **Split by intent.** A fix, a rename, a feature, and a config bump are four commits even from one session. Stage and commit one group at a time; a subject joining intents with "and" means the split got skipped.
+   - An index already holding one coherent intent is the user's split: commit exactly it. A staged deletion whose replacement sits untracked is half a rename: finish it.
+   - Ask only when two intents overlap inside one file and the diff can't settle which lines belong where (no interactive staging here). Otherwise say how you grouped.
+4. **Amend, absorb, or new commit.** Unless the request names one, ask first:
+   - Last commit unpushed and this belongs to it: amend.
+   - Fixes an earlier unpushed commit on the branch: `git absorb --and-rebase` (stacked branch: `--base` is the parent branch's tip).
+   - Pushed branch: new commit on top; amend or absorb only once the user accepts the force-push.
+   - One-commit stack level: amend, pushed or not; the push waits for its own go.
 
-## Absorb and amend traps
-
-- "Some file modifications did not have an available commit" means absorb left hunks unplaced: commit each with `--fixup=<target sha>`, then autosquash.
-- After absorbing, `git diff --cached --stat` is empty and `git show HEAD:<file>` holds the change before any test or push.
-- Stacked branches: absorb into the branch at hand only. A hunk that belongs to a lower level is fixed on that level's branch, never by rebasing the whole stack from its tip.
-- Amend only at a clean `edit` stop, never at a conflict stop. Clear a stale `rebase-merge` with `git rebase --quit`.
-
-## Splitting
-
-One commit, one intent. Someone reading the subject and then the diff should find nothing the subject didn't promise.
-
-If the index already holds one coherent intent, that is the user's split: commit exactly it and add nothing.
-
-Staging is not always a decision, though. A staged deletion whose replacement sits untracked beside it is one rename arriving in two halves, and committing the deletion alone leaves a dangling reference. Finish the intent instead of asking which half was meant.
-
-Otherwise group the changed paths by intent before staging anything. A bug fix, a rename, a new feature, and a config bump are four commits even when they came out of one editing session. They get reverted, cherry-picked, and bisected independently. Then work one at a time: stage that group's paths, commit, move to the next. Never stage everything and write one subject that strings intents together with "and"; that conjunction is the tell that step 3 got skipped.
-
-Order the commits so each one builds on its own: the refactor lands before the feature that uses it.
-
-Ask only when two intents genuinely overlap inside one file and the diff can't settle which lines belong to which; interactive staging isn't available here, so guessing splits the wrong way silently. Everywhere else the diff answers it: finish the work and say how you grouped it.
-
-## Message
-
-The subject names the change at the altitude a reader scanning the log needs, without restating the diff. Add a body only for what the diff can't show: why it was needed, a non-obvious constraint, what it breaks, a migration step, or why the obvious alternative lost. Every claim in a body comes from the diff, the code, or the user; a reason you'd be guessing at stays out.
-
-**Too vague (describes the process, not the change):**
-`Fix issues`, `Address review feedback`, `Update based on suggestions`
-=> `Reject empty tokens in session lookup`
-
-**Restates the diff:**
-`Change timeout from 5 to 30 in uploader.rb`
-=> `Raise upload timeout to 30s`, body: 5s cut off multipart uploads over ~20MB on slow links.
-
-**Names the file, not the change:**
-`Update parser.ex`
-=> `Treat trailing commas as valid in list literals`
-
-## Rules
-
-- Body lines wrap at 72 chars.
-- First line max 80 chars, imperative mood, plain ASCII, no Unicode (arrows `->`, use "to" or `>`).
-- Copy the log's prefix convention; never invent one. If subjects there read `Claude - ...` or `feat(auth): ...`, match that. If they carry no prefix, add none.
-- Never mention tests unless tests are the change.
-- Never add ticket prefixes (`JIRA-123`, `GH-456`) or provenance suffixes ("per review", "after retro"): the change stands on its own; where it came from belongs in the PR.
+   Before `--amend`, `git branch --show-current` is the branch the change belongs to: amending the wrong branch diverges it. Before an absorb, a squash, a stack repoint, or an amend inside a rebase, read [traps.md](traps.md).
+5. **Write the message.**
+   - Subject: the change at the altitude of someone scanning the log, not the process (`Address review feedback`), the file (`Update parser.ex`), or the diff (`Change timeout from 5 to 30 in uploader.rb`); a changed value: name the new one, the old goes in the body. Max 80 chars, plain ASCII (`->` for arrows).
+   - Bare subject, no prefix (`feat(auth): ...`, `Claude - ...`), whatever the log carries.
+   - Body only for what the diff can't show: why it was needed, a non-obvious constraint, what it breaks, a migration step, why the obvious alternative lost. One sentence at most, even when earlier commits run longer; wrap at 72. Every claim comes from the diff, the code, or the user.
+   - The message describes the change alone: tests only when tests are the change; tickets (`JIRA-123`) and provenance ("per review") belong in the PR.
