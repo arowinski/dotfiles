@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Record working-tree changes in git: "commit this", snapshot, amend, absorb fixups, or only write the message; also when told not to push.
+description: Make or change commits: commit, split, amend, fixup, absorb, squash, write or check the message, also as one step of a bigger ask (amend and push, commit and PR, rebase the stack).
 allowed-tools: Bash(git-commit-context:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git add:*), Bash(git commit:*), Bash(git absorb:*), Read
 ---
 
