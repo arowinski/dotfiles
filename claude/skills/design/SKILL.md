@@ -7,7 +7,7 @@ argument-hint: [Jira URL, description, or empty]
 
 # Design
 
-Produce a one-page design for a feature or change. Three architect agents design under opposing constraints; this skill orchestrates input, branch setup, the comparison, and the design file. The design sits beside the branch's work item; [`../handover/work-item.md`](../handover/work-item.md) has the item's path, how to find or create it, and its format.
+Produce a one-page design for a feature or change. Three architect agents design under opposing constraints; this skill orchestrates input, branch setup, the comparison, and the design file. The design sits beside the branch's work item; [`../work/work-item.md`](../work/work-item.md) has the item's path, how to find or create it, and its format.
 
 **You do NOT:** create branches without asking, commit anything, push, or hand off to an implementation skill. The user reads the design and starts implementing.
 

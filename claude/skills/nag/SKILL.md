@@ -17,7 +17,7 @@ Work in **rounds**. The **frontier** is every decision whose prerequisites are s
 
 Each answer reshapes the tree: settled decisions push the frontier outward and unblock what depended on them. Recompute and ask the next round.
 
-Before round 1, run `work-item`; on exit 0, read the item's `## Decisions` and `## Ruled out`: they are settled before the session starts, so never ask them again. Any other exit means nothing is settled yet; the item gets created at the finish. [`../handover/work-item.md`](../handover/work-item.md) has the item's path, how to find or create it, its format, and the rules for writing to it.
+Before round 1, run `work-item`; on exit 0, read the item's `## Decisions` and `## Ruled out`: they are settled before the session starts, so never ask them again. Any other exit means nothing is settled yet; the item gets created at the finish. [`../work/work-item.md`](../work/work-item.md) has the item's path, how to find or create it, its format, and the rules for writing to it.
 
 **One at a time.** When the argument starts with `one`, a round is a single question: the frontier decision the most others hang off, asked alone, in the same format as a round of one. The rest of the frontier waits for the answer. Assumptions accumulate and print once, at the finish, instead of after every question.
 

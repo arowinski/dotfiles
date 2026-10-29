@@ -47,7 +47,9 @@ def read_transcript(path, estimate_output):
             if entry is None and b'"entrypoint":"' in line:
                 entry = line.split(b'"entrypoint":"', 1)[1].split(b'"', 1)[0].decode()
             is_compaction = b'"compact_boundary"' in line
-            is_handover = b"command-name>/handover<" in line or b'"skill":"handover"' in line
+            # the skill was `handover` until 10-18, then `work`
+            is_handover = any(m in line for m in (b"command-name>/handover<", b'"skill":"handover"',
+                                                  b"command-name>/work<", b'"skill":"work"'))
             if b'"usage"' not in line and not is_compaction and not is_handover:
                 continue
             try:
