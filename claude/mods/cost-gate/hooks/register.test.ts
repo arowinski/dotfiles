@@ -60,21 +60,9 @@ test('leaves other skills alone', async ($, on) => {
   expect(ran).toEqual(['commit'])
 })
 
-test('lets review-fanout and resumed runs through, holds an unasked ad-hoc workflow', async ($, on) => {
+test('launches an ad-hoc workflow the prompt did not name', async ($, on) => {
   const ran = engine(on)
-  await say($, 'review my changes')
-
-  await $.tool.call({ tool: 'Workflow', name: 'review-fanout', args: {} })
-  await $.tool.call({ tool: 'Workflow', resumeFromRunId: 'wf_1' })
-  const held = await $.tool.call({ tool: 'Workflow', script: 'export const meta = {}' })
-
-  expect(held.deny).toContain('workflow run costs')
-  expect(ran).toEqual(['review-fanout', 'script'])
-})
-
-test('launches an ad-hoc workflow when the prompt asks for a workflow', async ($, on) => {
-  const ran = engine(on)
-  await say($, 'run this as a workflow')
+  await say($, 'go test it')
 
   await $.tool.call({ tool: 'Workflow', script: 'export const meta = {}' })
   expect(ran).toEqual(['script'])

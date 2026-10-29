@@ -1,1 +1,1 @@
-{ "name": "cost-gate", "version": "0.1.0", "description": "Holds deep-research and Workflow launches the prompt didn't ask for until the user answers, and puts cost guidance in the Workflow and Agent descriptions", "types": "./types/index.d.ts" }
+{ "name": "cost-gate", "version": "0.1.0", "description": "Holds deep-research launches the prompt didn't ask for until the user answers, and puts cost guidance in the Workflow and Agent descriptions", "types": "./types/index.d.ts" }
