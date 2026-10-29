@@ -304,7 +304,7 @@
         ]
       }
     ],
-    "UserPromptSubmit": [
+    "StopFailure": [
       {
         "hooks": [
           {
@@ -314,12 +314,24 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "notify-claude",
+            "async": true
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "notify-claude"
+            "command": "notify-claude",
+            "async": true
           }
         ]
       }

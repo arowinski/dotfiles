@@ -1,24 +1,9 @@
 #!/bin/zsh
 # Script receives Claude hook and tries its best to send a notification with useful content
 # based on tool/transcript.
-
-# Add in ~/.claude/settings.json
-# "hooks": {
-#   "Notification": [
-#     {
-#       "hooks": [
-#         { "type": "command", "command": "notify-claude" }
-#       ]
-#     }
-#   ],
-#   "Stop": [
-#     {
-#       "hooks": [
-#         { "type": "command", "command": "notify-claude" }
-#       ]
-#     }
-#   ],
-# }
+#
+# Wired in claude/settings.json on Notification, Stop, StopFailure, and (async: they only
+# clear marks and notifications) UserPromptSubmit and PostToolUse.
 
 validate_path() {
     local path="$1"
@@ -79,7 +64,6 @@ fi
 hook_event_name=$(echo "$json" | jq -r '.hook_event_name // ""')
 transcript=$(echo "$json" | jq -r '.transcript_path // ""')
 session_id=$(echo "$json" | jq -r '.session_id // ""')
-tool_name=$(echo "$json" | jq -r '.tool_name // ""')
 
 # Store session ID in tmux pane variable for focus-based notification clearing.
 # Always target $TMUX_PANE: without it tmux resolves "current pane" to the
@@ -111,15 +95,12 @@ clear_pane_mark() {
 }
 
 details=""
-if [[ -n "$transcript" ]]; then
-    details=$(get_transcript_details "$transcript")
-fi
-
 title=""
 message=""
 
 case "$hook_event_name" in
     "Notification")
+        [[ -n "$transcript" ]] && details=$(get_transcript_details "$transcript")
         title=$(echo "$json" | jq -r '.title // "Notification"')
         message="$(echo "$json" | jq -r '.message // ""')\n$details"
         case "$(echo "$json" | jq -r '.notification_type // ""')" in
@@ -129,12 +110,15 @@ case "$hook_event_name" in
         ;;
     "Stop"|"SubagentStop")
         [[ "$hook_event_name" == "Stop" ]] && set_pane_mark done
+        # The transcript can lag the turn's last message; the hook input carries it
+        details=$(echo "$json" | jq -r '.last_assistant_message // ""')
         title="Stopped"
-        message="${details:-Work completed}"
+        message="${${details:0:280}:-Work completed}"
         ;;
-    "PreToolUse")
-        title="Tool: $tool_name"
-        message="$details"
+    "StopFailure")
+        set_pane_mark done
+        title="Failed"
+        message=$(echo "$json" | jq -r '.error // "API error"')
         ;;
     "PostToolUse")
         # Remove old notifications when tool completes (after accepting permission)
