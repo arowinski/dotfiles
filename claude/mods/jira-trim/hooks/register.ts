@@ -3,8 +3,62 @@ import type { Register, ToolCallResult } from 'claude-code'
 const EDIT = 'mcp__atlassian__editJiraIssue'
 const COMMENT = 'mcp__atlassian__addCommentToJiraIssue'
 const TRANSITIONS = 'mcp__atlassian__getTransitionsForJiraIssue'
+const GET = 'mcp__atlassian__getJiraIssue'
+const SEARCH = 'mcp__atlassian__searchJiraIssuesUsingJql'
 
 type Transition = { id: string; name: string; to: { name: string } }
+
+// Links, icons, avatars and flags wrapped around each field. The fields that
+// carry most of them (status, users, issue type, priority) show up in 0-2% of
+// agent replies.
+const NOISE = new Set([
+  'self', 'expand', 'avatarUrls', 'iconUrl', 'statusCategory', 'context', 'accountId', 'accountType', 'webUrl',
+  'timeZone', 'active', 'hasScreen', 'isGlobal', 'isInitial', 'isAvailable', 'isConditional', 'isLooped',
+  'subtask', 'hierarchyLevel', 'avatarId', 'entityId', 'statusColor', 'renderedFields', 'names', 'schema',
+  'emailAddress',
+])
+const LINKED_FIELDS = new Set(['summary', 'status', 'priority', 'issuetype'])
+
+const isEmpty = (v: unknown) =>
+  v === null || v === undefined || v === '' || (typeof v === 'object' && Object.keys(v).length === 0)
+
+// A user becomes `name (accountId)`, the id kept because an assignee or
+// watcher edit takes it; a status, type or priority its name; a linked issue
+// `KEY summary (status)`. An issue fetched with only linked-issue fields
+// (summary, status, ...) collapses to that one line too, on purpose.
+function flatten(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(flatten)
+  if (value === null || typeof value !== 'object') return value
+
+  const o = value as Record<string, unknown>
+  if ('displayName' in o && ('accountId' in o || 'avatarUrls' in o)) {
+    return o.accountId === undefined ? o.displayName : `${o.displayName} (${o.accountId})`
+  }
+  if ('name' in o && 'id' in o && ('statusCategory' in o || 'iconUrl' in o)) return o.name
+
+  const fields = o.fields as Record<string, unknown> | undefined
+  if ('key' in o && fields?.summary !== undefined && Object.keys(fields).every(k => LINKED_FIELDS.has(k))) {
+    return `${o.key} ${fields.summary} (${flatten(fields.status)})`
+  }
+
+  return Object.fromEntries(
+    Object.entries(o)
+      .filter(([k]) => !NOISE.has(k))
+      .map(([k, v]) => [k, flatten(v)])
+      .filter(([, v]) => !isEmpty(v)),
+  )
+}
+
+// Text that isn't JSON keeps the server's answer.
+function flattened(out: ToolCallResult) {
+  if (!landed(out) || out.text === undefined) return out
+
+  try {
+    return { result: JSON.stringify(flatten(JSON.parse(out.text))) }
+  } catch {
+    return out
+  }
+}
 
 // A denied or failed call keeps the server's answer: its error text is what
 // the model needs to recover.
@@ -45,4 +99,10 @@ export const register: Register = on => {
 
     return lines ? { result: lines } : out
   })
+
+  // Requested fields come back wrapped in metadata: each status, user and
+  // linked issue carries icon URLs, avatars and links (getJiraIssue -44%,
+  // searchJql -81% replayed over 30 days).
+  on('tool.call', { tool: GET }, async ($, e, next) => flattened(await next(e)))
+  on('tool.call', { tool: SEARCH }, async ($, e, next) => flattened(await next(e)))
 }

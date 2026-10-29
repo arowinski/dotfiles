@@ -3,6 +3,17 @@ import { expect, test } from 'claude-code/testing'
 const EDIT = 'mcp__atlassian__editJiraIssue'
 const COMMENT = 'mcp__atlassian__addCommentToJiraIssue'
 const TRANSITIONS = 'mcp__atlassian__getTransitionsForJiraIssue'
+const GET = 'mcp__atlassian__getJiraIssue'
+const SEARCH = 'mcp__atlassian__searchJiraIssuesUsingJql'
+
+const STATUS = (name: string) => ({
+  self: 'https://x/status/3',
+  iconUrl: 'https://x/icon.png',
+  name,
+  id: '3',
+  statusCategory: { self: 'https://x/cat/4', id: 4, key: 'indeterminate', colorName: 'yellow', name: 'In Progress' },
+})
+const USER = { self: 'https://x/user', accountId: 'abc', avatarUrls: { '48x48': 'https://x/a.png' }, displayName: 'Ada', active: true }
 
 const ISSUE_ECHO = JSON.stringify({ key: 'ABC-7', fields: { summary: 'Old', description: 'A long body' } })
 
@@ -60,6 +71,71 @@ test('transitions text that is not the transitions JSON passes through', async (
   on('tool.call', { tool: TRANSITIONS }, () => answer)
 
   const out = await $.tool.call({ tool: TRANSITIONS, cloudId: 'site', issueIdOrKey: 'ABC-404' })
+
+  expect(out).toEqual(answer)
+})
+
+test('an issue reads back with users, statuses and linked issues flattened', async ($, on) => {
+  const json = JSON.stringify({
+    expand: 'renderedFields',
+    id: '10001',
+    self: 'https://x/issue/10001',
+    key: 'ABC-7',
+    fields: {
+      summary: 'Draft schedules',
+      description: 'A long body',
+      status: STATUS('In Progress'),
+      assignee: USER,
+      labels: [],
+      parent: null,
+      issuelinks: [
+        { id: '9', self: 'https://x/link/9', type: { name: 'Blocks' }, outwardIssue: { id: '10002', key: 'ABC-8', self: 'https://x/issue/10002', fields: { summary: 'Model', status: STATUS('Done') } } },
+      ],
+    },
+  })
+  on('tool.call', { tool: GET }, () => ({ result: json, text: json }))
+
+  const out = await $.tool.call({ tool: GET, cloudId: 'site', issueIdOrKey: 'ABC-7' })
+
+  expect(out).toEqual({
+    result: JSON.stringify({
+      id: '10001',
+      key: 'ABC-7',
+      fields: {
+        summary: 'Draft schedules',
+        description: 'A long body',
+        status: 'In Progress',
+        assignee: 'Ada (abc)',
+        issuelinks: [{ id: '9', type: { name: 'Blocks' }, outwardIssue: 'ABC-8 Model (Done)' }],
+      },
+    }),
+  })
+})
+
+test('search results keep each issue key, summary and status', async ($, on) => {
+  const json = JSON.stringify({
+    isLast: true,
+    issues: [
+      { id: '10001', key: 'ABC-7', self: 'https://x/issue/10001', fields: { summary: 'Draft schedules', status: STATUS('In Progress'), assignee: USER } },
+    ],
+  })
+  on('tool.call', { tool: SEARCH }, () => ({ result: json, text: json }))
+
+  const out = await $.tool.call({ tool: SEARCH, cloudId: 'site', jql: 'project = ABC' })
+
+  expect(out).toEqual({
+    result: JSON.stringify({
+      isLast: true,
+      issues: [{ id: '10001', key: 'ABC-7', fields: { summary: 'Draft schedules', status: 'In Progress', assignee: 'Ada (abc)' } }],
+    }),
+  })
+})
+
+test('an issue answer that is not JSON passes through', async ($, on) => {
+  const answer = { result: '# ABC-7 Draft schedules', text: '# ABC-7 Draft schedules' }
+  on('tool.call', { tool: GET }, () => answer)
+
+  const out = await $.tool.call({ tool: GET, cloudId: 'site', issueIdOrKey: 'ABC-7' })
 
   expect(out).toEqual(answer)
 })
