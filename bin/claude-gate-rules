@@ -9,8 +9,9 @@
 # model rewrites the payload with the rules in front of it and re-issues the
 # call; the retry passes (per-session marker, 20 minutes).
 #
-# Wired in claude/settings.json under hooks.PreToolUse with matcher
-# "mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue|Bash".
+# Wired in claude/settings.json under hooks.PreToolUse twice: matcher
+# "mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue", and matcher
+# "Bash" with `if: "Bash(gh *)"` so other Bash calls don't spawn it.
 set -euo pipefail
 
 input=$(cat)

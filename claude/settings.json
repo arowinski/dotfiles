@@ -356,10 +356,20 @@
         ]
       },
       {
-        "matcher": "mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue|Bash",
+        "matcher": "mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue",
         "hooks": [
           {
             "type": "command",
+            "command": "claude-gate-rules"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(gh *)",
             "command": "claude-gate-rules"
           }
         ]
