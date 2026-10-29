@@ -60,9 +60,9 @@ Short imperative, action-verb first. Say what needs to happen, not how important
 
 **`### Risks`**: usually just "None identified". List a risk only if it clears the bar: security exposure, PII/data leakage, compliance, customer-visible effects, irreversible ops, downtime. NOT impl choices, test gaps, refactor scope, or code quality (those go in Context/AC).
 
-**`### Notes`** (optional): deferred/out-of-scope bits, "decide during implementation" caveats.
+**`### Notes`** (optional): deferred scope, or a concrete idea worth keeping. A hedge ("suggested shape, not decided", "decide during implementation") isn't one: leave Notes out.
 
-A ticket states the outcome, not an implementation plan, and never cites unpushed local work. Reference PRs inline as `#310`, tickets as `ENG-994`; link follow-ups with a Relates issue link. No bold `**callouts**` in ticket bodies. Skip sections that don't apply: a small bug fix uses the Bugs structure below instead.
+A ticket states the outcome, not an implementation plan, and never cites unpushed local work. Every line decides something: a supporting figure (a data-dump count) only when it settles a choice, and a customer's name stays when who depends on a behaviour bears on the decision. Reference PRs inline as `#310`, tickets as `ENG-994`; link follow-ups with a Relates issue link. No bold `**callouts**` in ticket bodies. Skip sections that don't apply: a small bug fix uses the Bugs structure below instead.
 
 ### Bugs
 
@@ -77,6 +77,8 @@ A ticket states the outcome, not an implementation plan, and never cites unpushe
 - Report issue key + URL
 
 ## Updating tickets
+
+Auditing an epic's tickets goes one ticket at a time: verdict, confirmed facts, corrections, numbered decisions each with your pick. The user answers per decision, then comes the draft, then the go.
 
 Fetch current state with `mcp__atlassian__getJiraIssue` before editing (avoids clobbering fields you didn't mean to change).
 
