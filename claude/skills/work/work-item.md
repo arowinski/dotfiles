@@ -11,7 +11,7 @@ Reading (resume, review, test, the questions before a /nag round): only exit 0 i
 Writing:
 
 - Exit 1 with a path printed: the branch starts with something shaped like a ticket ID. Fetch that ticket; if it exists, create the item at the path, and if it doesn't (`release-2026-10`), the branch has no ticket.
-- No ticket, on `main`, `master` or a detached HEAD: ask for a ticket or a slug, and write no Steps line for that branch.
+- No ticket, on `main`, `master` or a detached HEAD: ask for a ticket or a slug, and write no Steps line for that branch. The exception is a repo whose work all happens on `main` or `master` (dotfiles): one item lists that branch in Steps, holds one Next line per topic, and keeps each topic's detail in `<ITEM>/<topic>.md`.
 - No ticket on any other branch: `ls` the directory and ask whether to join an open item or start one with the branch name as the slug.
 - Exit 2: ask which.
 
@@ -45,10 +45,11 @@ Ticket: https://<host>/browse/ENG-1480
 ```
 
 - Without a ticket, `Goal: <one line>` takes the Ticket line's place.
+- Stacked branches add `Stack: <base> > <branch> > <branch>` under the Ticket or Goal line.
 - Steps carry the branch, its scope, the PR number once there is one, and its design once there is one; never a status. State comes from `gh pr view <branch>` and git when it's needed.
-- Next has one line per active branch, `- <branch> @<short sha>: <action>`, with any later steps on indented lines under it.
-- Decisions are facts with who settled them and when: `user` quotes the user's words that settled it; a recommendation the user didn't answer, or answered with a bare "ok"/"go", is `assumed`. Decisions and Ruled out are settled: anything that proposes work reads both first and never proposes their opposite.
-- Beside the file, under `<ITEM>/`: one design per branch (`<branch>.md`, written by /design) and `follow-ups.md` (findings outside every branch's scope, one line each with evidence).
+- Next has one line per active branch, `- <branch> @<short sha>: <action>`, with any later steps on indented lines under it. No status in it either: commits since the sha and PR state come from git and gh.
+- Decisions are facts ending in `(<who> MM-DD)`: `user` with the user's words that settled it (`(user 10-12: "keep it on schedules")`); `assumed` for a recommendation the user didn't answer, or answered with a bare "ok"/"go"; otherwise the source named (`plan`, the ticket, a person, another item). Decisions and Ruled out are settled: anything that proposes work reads both first and never proposes their opposite.
+- Beside the file, under `<ITEM>/`: one design per branch (`<branch>.md`, written by /design) and `follow-ups.md` (findings outside every branch's scope and postponed fixes, one line each with evidence; `/work list` runs them when the item closes).
 
 ## Writing to it
 

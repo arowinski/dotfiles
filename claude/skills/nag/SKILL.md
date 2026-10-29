@@ -49,7 +49,7 @@ Recommended: <answer, one line of why>
 
 The session is done when the frontier is empty. Then:
 
-1. Write the decisions to the work item (find, create or join it as `work-item.md` says). One line per settled decision under `## Decisions`, each stated as a fact ("Targeting lives in tags, not a join table") with `(user, MM-DD)`, or `(assumed, MM-DD)` for an assumption. Options the user rejected go to `## Ruled out` with the reason.
+1. Write the decisions to the work item (find, create or join it as `work-item.md` says). One line per settled decision under `## Decisions`, each stated as a fact ("Targeting lives in tags, not a join table") and attributed as `work-item.md` says, `assumed` for an assumption. Options the user rejected go to `## Ruled out` with the reason.
 2. Show the lines you wrote and stop:
 
 > Decisions saved at `<path>`. Confirm they match your understanding before /design or building.
