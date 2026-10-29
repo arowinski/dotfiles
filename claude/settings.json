@@ -310,10 +310,6 @@
           {
             "type": "command",
             "command": "notify-claude"
-          },
-          {
-            "type": "command",
-            "command": "claude-remind-budget"
           }
         ]
       }
