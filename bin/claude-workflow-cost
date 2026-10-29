@@ -14,7 +14,8 @@ metric covers the phase one context change touches, so a change is judged on its
   callers                       searches for a symbol (a def, `Mod.fun`, a bare function name), and
                                 reads of the review-callers file, whose tokens carry like setup's
 
-Cost is token-equivalents at the input price: cache read 0.1, 5m write 1.25, 1h write 2, output 5.
+Cost is token-equivalents at the input price: cache read 0.05 on Opus 5.5 (0.025 on Fable 5.1, 0.1
+otherwise), 5m write 1.25, 1h write 2, output 5.
 Output is estimated (output_estimate.py): subagent transcripts record only the stream's opening count.
 A turn's cost is its prefix re-read plus its output, split across its tool calls; setup results also
 carry their tokens through every later turn (2.25 chars per token, measured 2026-10-16).
@@ -30,7 +31,8 @@ from pathlib import Path
 from output_estimate import Calls
 
 PROJECTS = Path.home() / ".claude" / "projects"
-W_READ, W_5M, W_1H, W_OUT = 0.1, 1.25, 2.0, 5.0
+W_READ = {"claude-opus-5-5": 0.05, "claude-fable-5-1": 0.025}
+W_5M, W_1H, W_OUT = 1.25, 2.0, 5.0
 CHARS_PER_TOKEN = 2.25
 TESTERS = {"tester", "tester-pw"}
 
@@ -114,7 +116,7 @@ def read_agent(path):
             if e["type"] == "assistant" and msg.get("id") and msg.get("model") != "<synthetic>":
                 if msg["id"] not in index:
                     index[msg["id"]] = len(calls)
-                    calls.append({"usage": {}, "tools": {}})
+                    calls.append({"usage": {}, "tools": {}, "w_read": W_READ.get(msg.get("model"), 0.1)})
                 call = calls[index[msg["id"]]]
                 if msg.get("usage"):
                     call["usage"] = msg["usage"]  # streamed records repeat it
@@ -131,7 +133,7 @@ def cost(call):
     u = call["usage"]
     w1h = (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0
     w5m = (u.get("cache_creation_input_tokens") or 0) - w1h
-    return ((u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0) * W_READ
+    return ((u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0) * call["w_read"]
             + w5m * W_5M + w1h * W_1H + call["output"] * W_OUT)
 
 
@@ -142,7 +144,8 @@ def measure(path, meta):
         tools = list(call["tools"].values())
         if not tools:
             continue
-        turn = (call["usage"].get("cache_read_input_tokens") or 0) * W_READ + call["output"] * W_OUT
+        w_read = call["w_read"]
+        turn = (call["usage"].get("cache_read_input_tokens") or 0) * w_read + call["output"] * W_OUT
         for t in tools:
             k = kind(t)
             if not k:
@@ -152,14 +155,14 @@ def measure(path, meta):
             if k in ("setup", "toolsearch"):
                 tokens = results.get(t["id"], 0) / CHARS_PER_TOKEN
                 m["setup_tokens"] += tokens
-                m["setup_cost"] += tokens * (W_5M + W_READ * (len(calls) - i - 1))
+                m["setup_cost"] += tokens * (W_5M + w_read * (len(calls) - i - 1))
                 if "/memory/" in call_key(t):
                     m["memory_tokens"] += tokens
             if k == "toolsearch":
                 m["toolsearch_calls"] += 1
             if k == "callers_file":
                 tokens = results.get(t["id"], 0) / CHARS_PER_TOKEN
-                m["callers_file_cost"] += tokens * (W_5M + W_READ * (len(calls) - i - 1))
+                m["callers_file_cost"] += tokens * (W_5M + w_read * (len(calls) - i - 1))
     return first_ts, m
 
 
