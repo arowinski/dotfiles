@@ -180,6 +180,7 @@
     ],
     "deny": [
       "Artifact",
+      "ListAgents",
       "Agent(Plan)",
       "Agent(statusline-setup)",
       "Read(~/gat/gat-local/*.env)",
