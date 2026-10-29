@@ -219,6 +219,13 @@ ask gh api *--raw-field * "Confirm: gh api mutating request (implicit POST via -
 ask gh api *--raw-field=* "Confirm: gh api mutating request (implicit POST via --raw-field=) — verify endpoint and payload"
 ask gh api *--input * "Confirm: gh api mutating request (body from file) — verify endpoint and payload"
 ask gh api *--input=* "Confirm: gh api mutating request (body from file) — verify endpoint and payload"
+# GraphQL reads POST too; only a `mutation` document writes (last match wins).
+# Patterns see the raw command, so `?` stands for the opening quote.
+allow gh api graphql -f query=query*
+allow gh api graphql -f query=?query*
+allow gh api graphql -f query={*
+allow gh api graphql -f query=?{*
+ask gh api graphql *--input* "Confirm: gh api mutating request (body from file) — verify endpoint and payload"
 allow gh run
 allow gh search
 allow ensure-docker
