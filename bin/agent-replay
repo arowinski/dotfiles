@@ -19,7 +19,7 @@ results go to <out>/<case>-<arm>-<n>.json, the table to stdout.
 Differs from production: the headless session loads CLAUDE.md files (agents run with
 omitClaudeMd), and gets no `where` extras the skill computes (callers, rules, docs list).
 """
-import argparse, json, re, subprocess, sys
+import argparse, json, os, re, subprocess, sys
 from pathlib import Path
 
 LEDGER = Path.home() / ".claude" / "review-ledger.jsonl"
@@ -167,7 +167,9 @@ def main():
                            "--model", front.get("model", "opus"), "--effort", front.get("effort", "high"),
                            "--json-schema", json.dumps(rendered["schema"]), "--output-format", "json",
                            "--permission-mode", "auto", "--no-session-persistence"]
-                    res = subprocess.run(cmd, cwd=tree, capture_output=True, text=True)
+                    # `-p` is a main conversation, cached 1h on a subscription; the workflow agent it stands in for gets 5m
+                    res = subprocess.run(cmd, cwd=tree, capture_output=True, text=True,
+                                         env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})
                     raw.write_text(res.stdout or res.stderr)
                     data = cached(raw)
                 if data is None:

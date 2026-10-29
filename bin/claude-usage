@@ -23,7 +23,7 @@ from output_estimate import Calls
 
 PROJECTS = Path.home() / ".claude" / "projects"
 LONG_CONTEXT = 200_000  # long-session threshold for share_input_over_200k
-CACHE_TTL = timedelta(hours=1)  # Claude Code writes the prompt cache with the 1h TTL
+CACHE_TTL = timedelta(hours=1)  # main conversation on a subscription; subagents get 5m, but only interactive rebuilds are reported
 
 
 def parse_ts(s):
