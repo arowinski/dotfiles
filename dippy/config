@@ -7,6 +7,7 @@
 # Outward-facing
 ask git push "Confirm: push"
 ask git -C * push "Confirm: push"
+ask git -c * push "Confirm: push"
 ask gh pr review "Confirm: PR review is posted publicly"
 ask gh pr merge "Confirm: merge"
 ask ssh "Confirm: remote shell — may be production"
@@ -17,6 +18,8 @@ allow git commit
 allow git switch
 allow git pull
 allow git stash
+ask git stash drop "Confirm: deletes a stash"
+ask git stash clear "Confirm: deletes every stash"
 allow git mv
 allow git absorb
 allow git rebase
@@ -27,6 +30,8 @@ allow GIT_EDITOR=: git rebase *
 allow GIT_EDITOR=true git rebase *
 allow GIT_SEQUENCE_EDITOR=: GIT_EDITOR=: git rebase *
 allow git branch
+ask git branch -D "Confirm: deletes a branch even if unmerged"
+ask git branch --delete --force "Confirm: deletes a branch even if unmerged"
 # rtk compacts bare `git diff` (stat plus truncated hunks); the absolute path is how Claude gets the full patch
 allow /usr/bin/git diff
 allow /usr/bin/git status
@@ -35,6 +40,10 @@ allow /usr/bin/git log
 allow /usr/bin/git show
 allow /usr/bin/git apply --check
 allow git checkout
+# Discards uncommitted changes; `--ours`/`--theirs` in a conflict don't match
+ask git checkout -- * "Confirm: discards uncommitted changes"
+ask git checkout * -- * "Confirm: overwrites files with another revision's"
+ask git checkout . "Confirm: discards uncommitted changes"
 allow git merge-tree
 allow bin/rails graphql:schema:validate
 
@@ -200,6 +209,8 @@ allow gh pr checkout
 allow gh api
 ask gh api *--method * "Confirm: gh api mutating request — verify endpoint and payload"
 ask gh api *-X * "Confirm: gh api mutating request — verify endpoint and payload"
+ask gh api *--method=* "Confirm: gh api mutating request — verify endpoint and payload"
+ask gh api *-X[A-Z]* "Confirm: gh api mutating request — verify endpoint and payload"
 ask gh api *-f * "Confirm: gh api mutating request (implicit POST via -f) — verify endpoint and payload"
 ask gh api *-F * "Confirm: gh api mutating request (implicit POST via -F) — verify endpoint and payload"
 ask gh api *--field * "Confirm: gh api mutating request (implicit POST via --field) — verify endpoint and payload"
@@ -228,6 +239,7 @@ allow mise config ls
 allow mise config get
 allow mise doctor
 allow tmux
+ask tmux send-keys "Confirm: types into a pane, which may be a Claude session"
 allow smug
 allow rubocop
 allow shellcheck
