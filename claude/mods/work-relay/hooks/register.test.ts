@@ -225,3 +225,77 @@ test('ignores turns outside a fresh', async ($, on) => {
   expect(seen.commands).toEqual([])
   expect(seen.toasts).toEqual([])
 })
+
+const writes = (on: On, files: Record<string, string>) => {
+  const written: string[] = []
+
+  on('fs.read', ($, e) => (e.path in files ? { value: files[e.path] } : { error: new Error('ENOENT') }))
+  on('tool.call', ($, e) => {
+    written.push(e.tool === 'Edit' || e.tool === 'Write' ? e.file_path : e.tool)
+
+    return { result: 'ok' }
+  })
+
+  return written
+}
+
+const edit = ($: Engine, old_string: string, new_string: string, file_path = ITEM) =>
+  $.tool.call({ tool: 'Edit', file_path, old_string, new_string })
+
+test('refuses a Next line with a status between the sha and the colon', async ($, on) => {
+  const written = writes(on, { [ITEM]: ITEM_TEXT })
+  const line = '- credits @3333333 (pushed, draft PR #12): address review'
+
+  const refused = await edit($, '- credits @2222222: build the stacked table', line)
+
+  expect(refused.deny).toContain(line)
+  expect(written).toEqual([])
+})
+
+test('takes a well-shaped Next line, one whose steps sit below it, and a topic line with no sha', async ($, on) => {
+  const written = writes(on, { [ITEM]: ITEM_TEXT })
+
+  await edit($, '- credits @2222222: build the stacked table', '- credits @3333333: address #12 review')
+  await edit($, '- credits @2222222: build the stacked table', '- credits @3333333:')
+  await edit($, '- credits @2222222: build the stacked table', '- export: decide the CSV columns')
+
+  expect(written).toEqual([ITEM, ITEM, ITEM])
+})
+
+const WITH_STEPS = ITEM_TEXT.replace('## Next', '## Steps\n- credits: stacked table · PR #12\n\n## Next')
+
+test('refuses a status word an Edit adds to Steps', async ($, on) => {
+  const written = writes(on, { [ITEM]: WITH_STEPS })
+
+  const refused = await edit($, '- credits: stacked table · PR #12', '- credits: stacked table · PR #12, merged 10-20')
+
+  expect(refused.deny).toContain('merged 10-20')
+  expect(written).toEqual([])
+})
+
+test('refuses a Write whose Steps carry a status', async ($, on) => {
+  const written = writes(on, { [ITEM]: WITH_STEPS })
+
+  const refused = await $.tool.call({ tool: 'Write', file_path: ITEM, content: WITH_STEPS.replace('PR #12', 'PR #12 (pushed)') })
+
+  expect(refused.deny).toContain('(pushed)')
+  expect(written).toEqual([])
+})
+
+test('leaves alone a drifted line the edit keeps as it was', async ($, on) => {
+  const kept = '- credits @2222222 (uncommitted): build the stacked table'
+  const written = writes(on, { [ITEM]: ITEM_TEXT.replace('- credits @2222222: build the stacked table', kept) })
+
+  await edit($, `${kept}\n  - then: commit`, `${kept}\n  - then: commit and push`)
+
+  expect(written).toEqual([ITEM])
+})
+
+test('leaves alone files under the item folder', async ($, on) => {
+  const topic = '/repo/.git/claude/work/ENG-1/notes.md'
+  const written = writes(on, { [topic]: '## Next\n- a' })
+
+  await edit($, '- a', '- credits @3333333 (pushed): x', topic)
+
+  expect(written).toEqual([topic])
+})

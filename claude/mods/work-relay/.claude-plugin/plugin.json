@@ -1,1 +1,1 @@
-{ "name": "work-relay", "version": "0.1.0", "description": "/t save, read and list run the work skill; /t fresh saves, clears the session, and loads the work item into the fresh one" }
+{ "name": "work-relay", "version": "0.1.0", "description": "/t save, read and list run the work skill; /t fresh saves, clears the session, and loads the work item into the fresh one; refuses a work-item write that puts a status in Next or Steps" }

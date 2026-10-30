@@ -73,7 +73,74 @@ async function loadItem($: EngineInterface, path: string) {
   $.ui.log([`t fresh: loaded ${path}`, ...(entry.length > 0 ? entry : [`no Next line for ${branch}`])].join('\n'))
 }
 
+// A top-level item; designs and topic files under <ITEM>/ have shapes of their own.
+const ITEM_FILE = /\/claude\/work\/[^/]+\.md$/
+const NEXT_LIKE = /^- .{0,60}?@`?[0-9a-f]{7,}/
+// Anything between the sha and the colon is a status the line drifted into.
+const NEXT_SHAPE = /^- `?[\w./-]+`? @`?[0-9a-f]{7,}`?:( \S|$)/
+// Words that only ever describe state; "draft" or "open" also name scope.
+const STEP_STATUS = /\b(merged|pushed|unpushed|committed|uncommitted|rebased|amended|in review|wip)\b/i
+
+function sectionAt(text: string, index: number) {
+  const heading = text.slice(0, index).match(/^## (.+)$/gm)?.pop()
+
+  return heading === undefined ? '' : heading.slice(3).trim()
+}
+
+// The Next and Steps lines the write adds that carry a status; lines it leaves
+// as they were are another session's to fix.
+function driftIn(section: string, before: string, after: string) {
+  const kept = new Set(before.split('\n'))
+  const drift: string[] = []
+
+  for (const line of after.split('\n')) {
+    if (line.startsWith('## ')) {
+      section = line.slice(3).trim()
+    } else if (line.startsWith('- ') && !kept.has(line)) {
+      const isOff =
+        (section === 'Next' && NEXT_LIKE.test(line) && !NEXT_SHAPE.test(line)) ||
+        (section === 'Steps' && STEP_STATUS.test(line))
+
+      if (isOff) {
+        drift.push(line)
+      }
+    }
+  }
+
+  return drift
+}
+
+function denial(drift: string[]) {
+  return [
+    'Work item: Next is `- <branch> @<sha>: <action>` and Steps carry no status; commits, pushes and PR state come from git and gh. Rewrite these lines:',
+    ...drift,
+  ].join('\n')
+}
+
 export const register: Register = on => {
+  on('tool.call', { tool: 'Edit' }, async ($, e, next) => {
+    if (!ITEM_FILE.test(e.file_path)) {
+      return next(e)
+    }
+
+    const text = await $.fs.read(e.file_path)
+    const at = text.indexOf(e.old_string)
+    const drift = at < 0 ? [] : driftIn(sectionAt(text, at), e.old_string, e.new_string)
+
+    return drift.length > 0 ? { deny: denial(drift) } : next(e)
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', { tool: 'Write' }, async ($, e, next) => {
+    if (!ITEM_FILE.test(e.file_path)) {
+      return next(e)
+    }
+
+    const before = await $.fs.read(e.file_path).catch(() => '')
+    const drift = driftIn('', before, e.content)
+
+    return drift.length > 0 ? { deny: denial(drift) } : next(e)
+  }).catch(($, e, next) => next(e))
+
   // A /clear keeps the module loaded (no reload, no session.start), so this
   // survives into the fresh conversation; $.state is the session's.
   let saveStartedAt: number | null = null
