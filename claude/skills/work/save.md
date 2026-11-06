@@ -18,6 +18,7 @@
 - **Gotchas**: environment quirks, flaky tests, non-obvious file relationships.
 - **Superseded lines**: every line already in Decisions, Ruled out and Gotchas is read against this session. A line it overtook (a layout chosen again, a canvas round since redone, a quirk since fixed) is rewritten to what holds now, or deleted, so each section reads as the current state.
 - Real findings outside this item's scope, and fixes postponed as a large change or unrelated, go to `<ITEM>/follow-ups.md`, one line each with evidence and, for a postponed fix, which of the two.
+- Nothing to change → `touch` the item: `/t fresh` clears only after the item's mtime moves.
 
 Facts only. No status-report voice, no "we successfully implemented". A line whose status is genuinely unknown stays, marked unknown; an item padded with plausible-sounding detail is worse than a short one, because the next session acts on it. No secrets: a token, password, or personal detail that surfaced in output is redacted; the file is untracked, but it is plain text on disk.
 
