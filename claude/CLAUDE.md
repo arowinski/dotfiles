@@ -22,6 +22,7 @@ A memory, ticket, or spike that contradicts a decision the user stated is stale:
 
 - Naming in code: offer options and let the user pick; never rename alone. Branch names: pick one.
 - "focus on X" = that branch only: queue approved items that belong elsewhere and announce any branch switch.
+- Work item upkeep, unasked: a decision or ruled-out option goes into the branch's item in the same message as the turn's other tool calls; gotchas, open questions and Next go in at `/work save`.
 - Pre-push audit, reported with the push: every added comment (drop WHAT-comments), every touched doc comment, every added test pinning one uncovered behaviour.
 - Probe tests live in the session scratchpad, run and `rm -f`'d by full literal path; never copied into the repo.
 - Research runs: findings with sources to `<git-common-dir>/claude/research_notes/<topic>/`, synthesis to `<git-common-dir>/claude/reports/`; read both before researching a topic again.
