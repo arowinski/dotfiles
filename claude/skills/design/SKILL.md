@@ -59,7 +59,7 @@ Each prompt must include:
 - Current branch
 - **Invariants** from step 4, when it ran: "Every kept invariant holds after the change; name where the design re-establishes each."
 - Its constraint, then: "Design under this constraint only; two other designs run in parallel and the comparison happens upstream."
-- "Cover: high-level approach, files to touch, key risks, open questions you can't resolve from the code."
+- "Cover: high-level approach, files to touch, what stays out of scope, key risks, the end-to-end check that proves the change works, open questions you can't resolve from the code."
 - "For every file: the one existing example it should copy for naming, error handling, data access, or tests, as `path:line` (a guideline doc section counts, e.g. the testing guide's rule for the kind of test being written), and the narrowest command that proves the file done (`mix test path:line`, `bundle exec rspec path:line`). If nothing similar exists, say so; an invented pattern is a defect."
 - "Be concrete. Cite file paths. Flag blockers explicitly."
 
@@ -75,7 +75,7 @@ Then scan the chosen design for:
 - **Invariant gaps** (reworks only): a kept invariant the design does not re-establish
 - **Contradictions**: sections that say opposite things, or an approach that reverses a decision already made
 - **Vague requirements**: "handle errors appropriately", "as needed"
-- **AC gaps** (Jira tasks only): every acceptance criterion should map to something in the approach or be explicitly out of scope
+- **AC gaps** (Jira tasks only): every acceptance criterion should map to something in the approach or sit under Out of scope
 
 Fix these inline before showing the user. Don't punt them downstream.
 
@@ -88,9 +88,11 @@ The design goes to `<ITEM>/<branch>.md` beside the item (`mkdir -p` the folder).
 - **Title** (H1): task title or Jira ticket ID, and the branch
 - **## Goal**: what this branch achieves, one paragraph
 - **## Approach**: high-level strategy, 3-7 sentences, including the why
+- **## Out of scope**: what this branch leaves alone that a reader would expect it to touch, one line each with the reason
 - **## Invariants** (reworks only): one line per kept invariant: the guarantee, enforcing `path:line`, test or `untested`
 - **## Files**: one line per file to create or modify: `` `path`: what changes · MIRROR: `path:line` (what to copy) · VALIDATE: `<command>` ``. The pattern sits on the file it applies to, so the implementer meets it at the moment of the edit. Characterization tests for `untested` invariants come first.
 - **## Risks**: what could break, edge cases, assumptions, things to watch
+- **## Verify**: the end-to-end check that proves the branch done: what a user or caller does and what they see, or the one command that runs the whole path
 
 For Jira tasks, include the ticket's verbatim description and AC near the top so context survives session compression.
 
