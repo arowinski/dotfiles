@@ -35,6 +35,7 @@ Write the diff once to `<scratchpad>/review-diff.patch`; every agent reads that 
 - **Work item**: `work-item <branch>` for the reviewed branch (the PR's head branch for a PR); only exit 0 is an item, anything else leaves `item`, `design` and `step` null. From the item: its path, the branch's Steps line, and the design the line links (`<ITEM>/<branch>.md`). Read the item's `## Decisions` and `## Ruled out` for step 6.
 - **Ticket**: from the item's Ticket line, the PR title or body (`ENG-\d+` or the project's key), or the branch name (`eng-555`). If found, fetch title, description, acceptance criteria, and comments via Atlassian MCP and write them verbatim to `<scratchpad>/review-ticket.md`: agents read that file, since review-specialist and simplifier have no Atlassian tool.
 - **PR thread**: when the scope is a PR, `gh-comments --all <pr>` (resolved threads included). Step 6 uses it.
+- **Settled decisions**: every decision already made in the PR thread's replies (an author's "Leaving this as is" with its reason), memory, the item's Decisions and Ruled out, or this session, as `{topic, quote, by}`. A finding one covers skips the verifier.
 - **Author**: when the scope is a PR, someone else's PR is one whose `gh pr view <pr> --json author -q .author.login` differs from `gh api user -q .login`. Steps 3 and 8 use it.
 - **Doc inventory**, deterministic:
 
@@ -85,10 +86,11 @@ A check fails → read `failures.md` § Preflight in this skill's folder before 
 - `size`: `"small"` or `"not small"`; `languages`: the changed files' extensions
 - `docs`: the doc list as `[{path, words}]`
 - `rules`: the doc list's rules files whose `paths:` glob matches a changed file, or `[]`
+- `settled`: the settled decisions, or `[]`
 - `angles`: every firing angle except docs
 - `exercise`: `false` only when the user chose evidence only, with `skip_reason`
 
-No arg carries a list of settled or do-not-flag items: a finding a user decision already settles is dropped in step 6, where it is counted. When docs fires, invoke `Skill(doc, "branch")` right after the launch, or `Skill(doc, "check branch")` on someone else's PR; the doc fork runs in the foreground while the workflow runs in the background. Wait for the workflow's completion before step 4.
+Only the merge sees `settled`, never the angles: a finding it matches to a decision comes back with `settled` and verdict `desk`, and step 6 drops it, where it is counted. When docs fires, invoke `Skill(doc, "branch")` right after the launch, or `Skill(doc, "check branch")` on someone else's PR; the doc fork runs in the foreground while the workflow runs in the background. Wait for the workflow's completion before step 4.
 
 ## 4. Gather
 
@@ -114,7 +116,7 @@ Orchestrator, no extra agents. For each finding, four checks:
 - **Fix coherence**: the fix addresses the claim and leaves every other caller of the changed code behaving as before (name the caller check that shows it).
 - **Reach and cost**: a caller in this repo produces the triggering input (name the caller check that shows it), and the fix costs less than the harm.
 
-Everything the branch changes is in scope; "pre-existing" applies only to lines outside the diff. A 500 instead of a 4xx on malformed input to an authenticated internal route, a sub-second race, and a guard for an unreachable state fail reach; data-integrity and injection findings keep it. A finding the PR thread already explains or marks WIP is Unlikely, citing the thread; so is one re-raising a decision the user already made (in memory, the work item's Decisions or Ruled out, or this session), citing where it was made; one an open thread raises cites that thread in its Evidence.
+Everything the branch changes is in scope; "pre-existing" applies only to lines outside the diff. A 500 instead of a 4xx on malformed input to an authenticated internal route, a sub-second race, and a guard for an unreachable state fail reach; data-integrity and injection findings keep it. A finding carrying `settled` is Unlikely, citing its quote. A finding the PR thread already explains or marks WIP is Unlikely, citing the thread; so is one re-raising a decision the user already made (in memory, the work item's Decisions or Ruled out, or this session), citing where it was made; one an open thread raises cites that thread in its Evidence.
 
 A convention finding cites the pattern in 3–5 sibling files. Where the tree and a guideline's example disagree, the tree wins; a guideline rule the tree already follows is enforced as written.
 
@@ -134,11 +136,11 @@ The verifier's verdict settles the reasoning check: `refuted` is Failed; `confir
 
 ## 7. Report
 
-Open with one Coverage line: docs read, docs skipped with reason, then `changes exercised: N/B` over the tester's behaviours plus the `not exercised: <names>` its setup line carries, then the verifier tally over every deduped finding: `tested: N/M`, followed by the M−N not tested, counted by reason as `S static (grep/read only)`, `K desk (no command settles it)`, `J untestable (<cause>)`, or `M desk (verifier skipped: <reason>)`. The counts sum to M. Under it, the tester's lines as a short list: behaviour, then `works via UI`, `works via eval`, `broken → #N`, or `untestable (<cause>)`. Then numbered findings: **Blockers**, **Major**, **Nit**, **Polish**, **Info**, then **Weak** with each gap named, then `_(Unlikely: N, one line each)_` and `_(Failed: N)_`, both printed even at zero. Within a section, order by file path. Omit empty severity sections. Each finding:
+Open with one Coverage line: docs read, docs skipped with reason, then `changes exercised: N/B` over the tester's behaviours plus the `not exercised: <names>` its setup line carries, then the verifier tally over every deduped finding: `tested: N/M`, followed by the M−N not tested, counted by reason as `S static (grep/read only)`, `K desk (no command settles it)`, `J untestable (<cause>)`, `D desk (settled)`, or `M desk (verifier skipped: <reason>)`. The counts sum to M. Under it, the tester's lines as a short list: behaviour, then `works via UI`, `works via eval`, `broken → #N`, or `untestable (<cause>)`. Then numbered findings: **Blockers**, **Major**, **Nit**, **Polish**, **Info**, then **Weak** with each gap named, then `_(Unlikely: N, one line each)_` and `_(Failed: N)_`, both printed even at zero. Within a section, order by file path. Omit empty severity sections. Each finding:
 
 - **N. [angle] path:line**: Claim; Evidence; Reasoning (Cost for a cleanup); Fix; verifier verdict and command, or `desk (<why not>)` when no experiment ran.
 
-**Record the run** before printing the report: pipe one tab-separated row per deduped finding, Unlikely and Failed included, to `claude-review-ledger add --tree <review tree>`, plus `--pr <n>` when the scope is a PR. A row is: the report number (`-` for Unlikely and Failed), section (`blocker` `major` `nit` `polish` `info` `weak` `unlikely` `failed`), angle, `path:line`, verdict (`confirmed` `refuted` `static` `desk`, or `untestable (<cause>)` with the verifier's cause), the claim in a few words; a refused row's error says what it needs. A clean run records too, with nothing on stdin: a reviewer's later comment on it is a miss. Keep the run id it prints for step 8.
+**Record the run** before printing the report: pipe one tab-separated row per deduped finding, Unlikely and Failed included, to `claude-review-ledger add --tree <review tree>`, plus `--pr <n>` when the scope is a PR. A row is: the report number (`-` for Unlikely and Failed), section (`blocker` `major` `nit` `polish` `info` `weak` `unlikely` `failed`), angle, `path:line`, verdict (`confirmed` `refuted` `static` `desk`, `desk (settled)` for a finding the merge marked `settled`, or `untestable (<cause>)` with the verifier's cause), the claim in a few words; a refused row's error says what it needs. A clean run records too, with nothing on stdin: a reviewer's later comment on it is a miss. Keep the run id it prints for step 8.
 
 Every specialist clean → "No findings", no menu. Once the report is printed, delete the patch and every `review-*.md` in the scratchpad, whichever way the run ends: one `rm -f <scratchpad>/<name>` per path, absolute (a `cd` plus a relative path prompts).
 

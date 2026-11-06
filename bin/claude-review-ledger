@@ -12,8 +12,9 @@ comments no run raised.
 A row is tab-separated: number (- for a dropped finding), section, angle,
 path[:line], verdict, claim. Sections are the report's: blocker major nit
 polish info weak, and unlikely failed for the dropped ones. Verdicts are
-confirmed refuted static desk, or "untestable (<cause>)"; a correctness,
-security, efficiency, or acceptance finding is refused as static or desk.
+confirmed refuted static desk, "desk (settled)" for a finding a user decision
+settles, or "untestable (<cause>)"; a correctness, security, efficiency, or
+acceptance finding is refused as static or desk unless settled.
 
 Run inside Claude Code, add also records what each review agent the run
 spawned ran at (effort, model, turns, minutes, input tokens, estimated output
@@ -81,8 +82,11 @@ def parse_row(lineno, raw):
     cause = untestable.group(1) if untestable else None
     if untestable:
         verdict = "untestable"
+    elif verdict == "desk (settled)":
+        verdict, cause = "desk", "settled"
     elif verdict not in VERDICTS or verdict == "untestable":
-        sys.exit(f"row {lineno}: verdict {verdict!r} not one of confirmed refuted static desk 'untestable (<cause>)'")
+        sys.exit(f"row {lineno}: verdict {verdict!r} not one of confirmed refuted static desk 'desk (settled)'"
+                 " 'untestable (<cause>)'")
     if section in DROPPED and n != "-" or section not in DROPPED and not n.isdigit():
         sys.exit(f"row {lineno}: a {section} finding takes {'-' if section in DROPPED else 'its report number'}, got {n!r}")
     m = re.fullmatch(r"(.+?)(?::(\d+)(?:-\d+)?)?", loc)
@@ -194,7 +198,9 @@ def review_agents(session, after, before=None):
 def cmd_add(args):
     rows = [parse_row(i, l) for i, l in enumerate(sys.stdin.read().splitlines(), 1) if l.strip()]
     # Every refused row in one message, so the orchestrator sends them to a single verifier.
-    unrun = [r for r in rows if r["verdict"] in ("static", "desk") and MUST_RUN.intersection(re.split(r"[+,]", r["angle"]))]
+    # A finding a user decision settles skips the verifier on purpose.
+    unrun = [r for r in rows if r["verdict"] in ("static", "desk") and r.get("cause") != "settled"
+             and MUST_RUN.intersection(re.split(r"[+,]", r["angle"]))]
     if unrun:
         listed = "; ".join(f"#{r['n'] if r['n'] is not None else '-'} {r['angle']} {r['path']} ({r['verdict']})" for r in unrun)
         sys.exit(f"these findings need a run, not static or desk: {listed}. Send them together to one fresh"

@@ -6,7 +6,7 @@ export const meta = {
     { title: 'Review', detail: 'one specialist or simplifier per firing angle' },
     { title: 'Exercise', detail: 'tester runs the change in the live app' },
     { title: 'Merge', detail: 'dedupe findings across angles' },
-    { title: 'Verify', detail: 'verifier pass 1 over every deduped finding' },
+    { title: 'Verify', detail: 'verifier pass 1 over every deduped finding no decision settles' },
     { title: 'Recheck', detail: 'tester rechecks findings that show in the app' },
     { title: 'Mutation', detail: 'fresh verifier, mutation pass over what stayed unsettled' },
   ],
@@ -18,6 +18,7 @@ export const meta = {
 //   Steps or null; pr: number or null; callers: review-callers output path or null;
 //   size: "small" | "not small"; languages: extensions; docs: [{path, words}];
 //   rules: rules files whose paths: glob matches a changed file;
+//   settled: decisions already made, as [{topic, quote, by}], or [];
 //   angles: the firing angles, docs excluded; exercise: false skips tester and verifier,
 //   with skip_reason.
 const A = args || {}
@@ -98,6 +99,7 @@ const MERGED = {
           ...FINDING.properties,
           angles: { type: 'array', items: { type: 'string' } },
           note: { type: 'string' },
+          settled: { type: 'string' },
         },
       },
     },
@@ -260,14 +262,21 @@ const coverage = angles.map((angle, i) => (raw[i] && raw[i].coverage ? { angle, 
 const all = angles.flatMap((angle, i) => (raw[i] ? raw[i].findings.map(f => ({ ...f, angles: [angle] })) : []))
 
 // Merging needs every angle's findings at once: same file, line and claim become one.
+const settled = A.settled || []
 let merged = { findings: all, dropped: [] }
-if (all.length > 1) {
+if (all.length > 1 || (all.length && settled.length)) {
   const m = await safe('merge', agent(
     [
       'Merge these code-review findings; judge nothing else.',
       'Findings that share file, line and claim become one: keep the clearest wording and every field, and list every angle that raised it in `angles`. When angles converge from different directions (conformance and discovery, or reuse, simplification or altitude with correctness), say so in `note`.',
       'A cleanup (reuse, simplification, altitude) whose fix conflicts with a correctness or security finding on the same line or mechanism goes to `dropped` with the reason: the defect wins.',
       'Every other finding passes through unchanged. Do not drop, soften or reword a finding for any other reason.',
+      ...(settled.length
+        ? [
+          'Decisions already made (JSON). A finding that asks for the opposite of one, or re-raises what one already answers, keeps its place and gets `settled`: that decision\'s quote, then its `by` in parentheses. Settling is for a finding the decision plainly covers, never a related one.',
+          JSON.stringify(settled),
+        ]
+        : []),
       'Findings (JSON):',
       JSON.stringify(all),
     ].join('\n\n'),
@@ -279,6 +288,10 @@ if (all.length > 1) {
 const findings = merged.findings.map((f, i) => ({ ...f, id: i + 1 }))
 const byId = new Map(findings.map(f => [f.id, f]))
 
+// A settled finding costs no experiment: the skeptic drops it by the cited decision.
+for (const f of findings) if (f.settled) Object.assign(f, { verdict: 'desk', cause: `settled: ${f.settled}` })
+const toVerify = findings.filter(f => !f.settled)
+
 function apply(verdicts, source) {
   for (const v of (verdicts || [])) {
     const f = byId.get(v.id)
@@ -288,14 +301,14 @@ function apply(verdicts, source) {
 
 let tester = null
 if (A.exercise === false) {
-  for (const f of findings) Object.assign(f, { verdict: 'desk', cause: `verifier skipped: ${A.skip_reason || 'preflight failed'}` })
+  for (const f of toVerify) Object.assign(f, { verdict: 'desk', cause: `verifier skipped: ${A.skip_reason || 'preflight failed'}` })
 } else {
-  if (findings.length) {
+  if (toVerify.length) {
     const pass1 = await safe('verifier pass 1', agent(
       [
         `Review tree: ${A.tree}. ${refsLine} ${callersLine} Pass 1, not a mutation pass. Settle each finding below by experiment and return one verdict per id through the structured output (cause for untestable; the exact command and the decisive output lines).`,
         'Findings (JSON):',
-        JSON.stringify(findings.map(brief)),
+        JSON.stringify(toVerify.map(brief)),
       ].join('\n\n'),
       { agentType: 'verifier', schema: VERDICTS, label: 'verifier', phase: 'Verify' }
     ))
