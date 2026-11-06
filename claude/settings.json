@@ -5,7 +5,8 @@
     "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods",
     "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "12",
     "PLAYWRIGHT_MCP_OUTPUT_DIR": "/private/tmp/claude-501/playwright-cli",
-    "NO_UPDATE_NOTIFIER": "1"
+    "NO_UPDATE_NOTIFIER": "1",
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
   },
   "attribution": {
     "commit": "",

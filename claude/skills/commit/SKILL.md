@@ -8,7 +8,7 @@ allowed-tools: Bash(git-commit-context:*), Bash(git status:*), Bash(git diff:*),
 
 One commit, one intent; its message names the change and, when the diff can't show it, why.
 
-1. **Read the context.** `git-commit-context` gives status, diffs, and the last 10 subjects; `git log -10 --format='%s%n%b'` shows whether bodies are normal here.
+1. **Read the context.** `git-commit-context` gives status, diffs, and the last 10 subjects; `git log -10 --format='%s%n%b'` shows whether bodies are normal here. The log's `HEAD ->` names the branch: on the repo's default branch, outside dotfiles, `git switch -c` a branch first.
 2. **Check the gate.** Formatter applied, pre-commit tests/lint green; if not, stop and report.
 3. **Split by intent.** A fix, a rename, a feature, and a config bump are four commits even from one session. Stage and commit one group at a time; a subject joining intents with "and" means the split got skipped.
    - An index already holding one coherent intent is the user's split: commit exactly it. A staged deletion whose replacement sits untracked is half a rename: finish it.
