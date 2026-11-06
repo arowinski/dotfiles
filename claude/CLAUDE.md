@@ -20,7 +20,7 @@ A memory, ticket, or spike that contradicts a decision the user stated is stale:
 
 ### Working
 
-- Naming: offer options and let the user pick; never rename alone.
+- Naming in code: offer options and let the user pick; never rename alone. Branch names: pick one.
 - "focus on X" = that branch only: queue approved items that belong elsewhere and announce any branch switch.
 - Pre-push audit, reported with the push: every added comment (drop WHAT-comments), every touched doc comment, every added test pinning one uncovered behaviour.
 - Probe tests live in the session scratchpad, run and `rm -f`'d by full literal path; never copied into the repo.
