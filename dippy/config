@@ -196,6 +196,8 @@ allow claude-workflow-cost
 allow agent-replay
 allow review-callers
 allow claude-panes
+allow claude plugin test
+allow claude plugin validate
 allow tmux-ws-running
 allow gh-comments
 allow gh pr view

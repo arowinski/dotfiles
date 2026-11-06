@@ -103,6 +103,8 @@
       "Bash(agent-replay:*)",
       "Bash(review-callers:*)",
       "Bash(claude-panes:*)",
+      "Bash(claude plugin test:*)",
+      "Bash(claude plugin validate:*)",
       "Bash(tmux-ws-running:*)",
       "Bash(ws:*)",
       "Bash(ensure-docker:*)",
