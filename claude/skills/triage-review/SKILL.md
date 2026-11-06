@@ -1,7 +1,7 @@
 ---
 name: triage-review
 description: PR review comments: on your PR, weigh which to fix ("see comments on PR"); as reviewer, check the author's update ("addressed?", "approvable?").
-allowed-tools: Bash(gh-comments:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git diff:*), Bash(git log:*), Bash(git status:*), Read, Edit, Write, Agent
+allowed-tools: Bash(gh-comments:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git diff:*), Bash(git log:*), Bash(git status:*), Read, Edit, Write, Agent, SendMessage
 ---
 
 # Triage Review
@@ -28,4 +28,4 @@ Then check whether HEAD is the PR's head branch (`gh pr view <pr> --json headRef
 
 ## Reviewer-facing text
 
-Push-back and clarify reasoning in the table stays terse notes. Every reply draft the user asks for comes from one `writer` agent, whose brief carries per reply the thread (comment text, author, `path:line`, earlier replies), the verdict with its evidence, what the reply must say (a Clarify reply is a question back to the reviewer), and the PR URL and head SHA for links; a redraft goes to a fresh `writer` with the brief, the current draft and the request. The writer sees nothing else of this session. Count each draft reply's words (`wc -w`) before showing it, first draft or redraft: a reply over 40 goes once to a fresh `writer` with the brief and the draft, to cut it to what the reply must say, keeping the evidence the verdict rests on. This skill never posts replies or comments; it only drafts the text for the user. Reply text the user supplies is used verbatim. Replies live inside inline threads; a point with no thread gets its answer in chat, never as a top-level PR comment.
+Push-back and clarify reasoning in the table stays terse notes. Every reply draft the user asks for comes from one `writer` agent named `writer`, spawned for the first draft and kept as the standby writer, whose brief carries per reply the thread (comment text, author, `path:line`, earlier replies), the verdict with its evidence, what the reply must say (a Clarify reply is a question back to the reviewer), and the PR URL and head SHA for links; a redraft goes to the standby writer by `SendMessage` with only the request, and a deletion the user names exactly you make yourself. The writer sees nothing else of this session. Count each draft reply's words (`wc -w`) before showing it, first draft or redraft: a reply over 40 goes once back to the standby writer with its count, to cut it to what the reply must say, keeping the evidence the verdict rests on. This skill never posts replies or comments; it only drafts the text for the user. Reply text the user supplies is used verbatim. Replies live inside inline threads; a point with no thread gets its answer in chat, never as a top-level PR comment.

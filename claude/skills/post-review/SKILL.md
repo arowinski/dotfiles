@@ -2,7 +2,7 @@
 name: post-review
 description: Post a review on someone else's PR: pick the findings worth posting ("anything worth posting/commenting on?") and post them as one review with inline comments.
 argument-hint: [pr-number-or-url]
-allowed-tools: Bash(gh-comments:*), Bash(gh api:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git diff:*), Bash(git log:*), Bash(claude-review-ledger:*), Read, Agent
+allowed-tools: Bash(gh-comments:*), Bash(gh api:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git diff:*), Bash(git log:*), Bash(claude-review-ledger:*), Read, Agent, SendMessage
 ---
 
 # Post Review
@@ -19,6 +19,8 @@ If $ARGUMENTS contains a PR number or URL, use that. Otherwise:
 2. If no PR is associated with the current branch and no arg given, stop and ask the user which PR
 
 Capture: `{owner}`, `{repo}`, PR number. Owner and repo come out of the PR URL, which always names the base repo. Don't reach for `headRepository`: on a cross-fork PR the head repo is the fork, and the review API needs the base. (`gh pr view --json` has no `baseRepository` field.)
+
+Then spawn the standby writer: a `writer` agent named `writer`, in the background, prompted to read this file's § Step 5 (absolute path) and wait for the brief. It reads while you gather findings; Step 5 sends the brief by `SendMessage`.
 
 ### Step 2: Gather findings
 
@@ -75,11 +77,11 @@ If you can't write the comment in one sentence the author can act on, drop it. B
 
 ### Step 5: Draft each comment as a question
 
-One `writer` agent drafts every comment body. Its brief carries, per kept finding, its number, `path:line`, the claim, the evidence and the why, and the verifier's verdict, plus the PR URL and head SHA for links, and tells it to follow the comment rules in this step (give this file's absolute path, § Step 5). The writer sees nothing else of this session: what the brief leaves out, the comment leaves out.
+The standby writer drafts every comment body from a brief sent by `SendMessage`. The brief carries, per kept finding, its number, `path:line`, the claim, the evidence and the why, and the verifier's verdict, plus the PR URL and head SHA for links, and tells it to follow the comment rules in this step, which it read on standby. The writer sees nothing else of this session: what the brief leaves out, the comment leaves out.
 
-Every redraft ("make it more concise", "drop the second one", "shorter") goes to a fresh `writer` with the brief, the current drafts and the request; a finding pulled back from Dropped joins the brief with the same fields. A revision changes length or content, never the rules. Comment text the user supplies is used verbatim, with no writer.
+Every redraft ("make it more concise", "shorter") goes to the standby writer by `SendMessage` with only the request; a finding pulled back from Dropped goes with it, in the brief's fields. A deletion the user names exactly ("drop the second one", "skip the last sentence") you make yourself. A revision changes length or content, never the rules. Comment text the user supplies is used verbatim, with no writer.
 
-Then count each writer draft's words (`wc -w`), after the first draft and after every redraft: any comment over 100 goes to a fresh `writer` with the brief and the drafts, to cut it to the question and its one why sentence, before Step 6 or the re-shown preview.
+Then count each writer draft's words (`wc -w`), after the first draft and after every redraft: any comment over 100 goes back to the standby writer with its number and count, to cut it to the question and its one why sentence, before Step 6 or the re-shown preview.
 
 Each comment must:
 
@@ -102,7 +104,7 @@ The drafts get checked by fresh eyes before the preview: the session that kept a
 
 "Check of drafted PR review comments at the PR head. Return one verdict per comment, in place of the findings format: holds, moot or unclear, each with evidence. Holds: every claim in the comment is true at the head. Moot: a claim is false; the code follows a project rule or a sibling module's pattern (name it); or the PR body, a PR thread (`gh-comments --all <pr>`, resolved threads included) or the ticket already raised or settled the point. Unclear: what the author, reading it cold beside the diff, would misread or have to ask back. Read the cited code and its callers, and the `CLAUDE.md` files from the repo root up to `~` (you start without them). Evidence per verdict: `path:line`, the thread or ticket comment, or the command and its output. Non-scope: defects no comment raises."
 
-A moot comment goes to Dropped with its evidence. An unclear one goes to a fresh `writer` with the brief, the draft and the verdict, and the redraft is checked again. Done when every comment in the preview holds.
+A moot comment goes to Dropped with its evidence. An unclear one goes back to the standby writer with its number and the verdict, and the redraft is checked again. Done when every comment in the preview holds.
 
 ### Step 7: Build the review payload
 

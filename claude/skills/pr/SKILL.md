@@ -1,7 +1,7 @@
 ---
 name: pr
 description: Create or edit a pull request: "open/draft a PR", "update/improve the PR description".
-allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git branch:*), Bash(git remote:*), Bash(git push:*), Bash(git symbolic-ref:*), Bash(git rev-parse:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh pr view:*), Bash(gh repo view:*), Read, Agent, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
+allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git branch:*), Bash(git remote:*), Bash(git push:*), Bash(git symbolic-ref:*), Bash(git rev-parse:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh pr view:*), Bash(gh repo view:*), Read, Agent, SendMessage, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
 ---
 
 # PR
@@ -19,6 +19,8 @@ allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git br
   wrote, and those survive unless the user says otherwise.
 
 An explicit PR number or URL in the request overrides this: edit that one.
+
+Then spawn the standby writer: a `writer` agent named `writer`, in the background, prompted to read `body.md` in this skill's folder (absolute path) and wait for the brief. It reads while you gather facts; Step 4 sends the brief by `SendMessage`.
 
 ### Step 1: Analyze changes
 
@@ -43,7 +45,7 @@ Extract the ticket from the branch name; found, fetch Jira for motivation/ration
    - Plain imperative ("Add feature", "Fix bug"), bare: no `feat(x):`, ticket id or stack marker (`[ENG-1150 1/3]`), whatever recent PRs carry
    - No code identifiers: file paths, atoms, module/function names, snake_case, backtick tokens. Paraphrase to prose (`:retry_outbox` → "the outbox retry flag"); code tokens belong in the body where context exists
 
-2. Body: one `writer` agent drafts it. Context unclear? Ask the user first. Its brief carries the facts, never prose to polish: the problem and why now, the approach and its tradeoff, any breaking change or migration step, any deliberate non-goal, for a big diff which file holds the real change, the ticket link, the head SHA for any code link, the template's path (Step 3), and in edit mode the current body with the human-written parts to keep. Tell it to follow `body.md` in this skill's folder (give the absolute path). The writer sees nothing else of this session, so a fact missing from the brief is missing from the body; it marks a gap `[?: ...]` instead of guessing, and a gap goes back to the user or the diff before Step 5. Then count the body's words (`wc -w`): over 150 with no breaking change or migration step, a fresh `writer` cuts it to `body.md`'s length from the brief and the draft before Step 5.
+2. Body: the standby writer drafts it from a brief sent by `SendMessage`. Context unclear? Ask the user first. The brief carries the facts, never prose to polish: the problem and why now, the approach and its tradeoff, any breaking change or migration step, any deliberate non-goal, for a big diff which file holds the real change, the ticket link, the head SHA for any code link, the template's path (Step 3), and in edit mode the current body with the human-written parts to keep. Tell it to follow `body.md`, which it read on standby. The writer sees nothing else of this session, so a fact missing from the brief is missing from the body; it marks a gap `[?: ...]` instead of guessing, and a gap goes back to the user or the diff before Step 5. Then count the body's words (`wc -w`): over 150 with no breaking change or migration step, send the standby writer the count and ask it to cut to `body.md`'s length before Step 5.
 
 ### Step 5: Interactive confirmation (REQUIRED, DO NOT SKIP)
 
@@ -56,7 +58,7 @@ Extract the ticket from the branch name; found, fetch Jira for motivation/ration
    apply it." (edit mode). Not a yes/no question: a plain "yes" has no defined meaning here.
    An explicit imperative ("create", "update", "go", "push it", "do it") = confirmed.
    Assent ("ok", "sure", "yes", "looks fine") is not a go; ask once more.
-   Any other reply = edit request: a title edit you make; a body edit goes to a fresh `writer` with the brief, the current body and the request. Re-show, return to 2.
+   Any other reply = edit request: a title edit, or a deletion the user names exactly ("skip last para"), you make; any other body edit goes to the standby writer by `SendMessage` with only the request. Re-show, return to 2.
 
 ### Step 6: Create or update the PR (WAIT for Step 5 explicit confirmation; DO NOT accept empty responses)
 
