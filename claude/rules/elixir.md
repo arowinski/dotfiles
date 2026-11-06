@@ -22,6 +22,8 @@ Workers and hot paths look up entities another context owns and skip or error wh
 
 Core rule: **document only what the code can't say.** If the signature, `schema` block, `use` line, render, function body, or an earlier sentence of the doc shows it, prose that repeats it is deleted. Every sentence adds intent, invariant, collaborator, gotcha, or real usage.
 
+The floor: a public function's `@doc` says what the caller gets back in domain terms, each value of a closed set when its name alone doesn't say what it means; a one-liner restating the name or `@spec` is not a doc.
+
 **Forbidden openings**: rewrite drafts starting with "Module for", "Provides functionality for", "Helper module that", "Wrapper around", "Contains functions to", "This module". Start with what the module IS in domain terms.
 
 **Banned content**:
