@@ -30,5 +30,5 @@ The floor: a public function's `@doc` says what the caller gets back in domain t
 
 - Implementation details (locking, transactions, query shape) in `@moduledoc` or `@doc`: they document the contract
 - "Used by X" caller lists in `@doc` (grep answers that); collaborators belong in the moduledoc mental model only when they explain WHY
-- Legacy/migration history, tickets, prior/external system names, unless the constraint is still live
+- Legacy/migration history, tickets, prior/external system names; a doc or code comment names an external system only in a module that calls it directly, and a sentence about one is otherwise deleted, not paraphrased
 - Test mentions in `@moduledoc`/`@doc`; a "canary" only when the test runs against a live external system
