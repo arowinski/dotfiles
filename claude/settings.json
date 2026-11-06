@@ -6,7 +6,8 @@
     "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "12",
     "PLAYWRIGHT_MCP_OUTPUT_DIR": "/private/tmp/claude-501/playwright-cli",
     "NO_UPDATE_NOTIFIER": "1",
-    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1"
+    "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+    "CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES": "1"
   },
   "attribution": {
     "commit": "",
