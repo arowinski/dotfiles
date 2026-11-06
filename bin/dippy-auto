@@ -18,20 +18,30 @@
 # A call `rtk hook claude` also rewrites keeps the deny: the two hooks' updatedInputs
 # race, and rtk's, lacking `sandbox`, would run python3 bare.
 #
-# Wired in claude/settings.json under hooks.PreToolUse with matcher "Bash".
+# Monitor ignores a hook's rewrite, and its shell command reaches the "Bash"
+# matcher as a Bash call, so a Monitor python3 would run bare. The "Monitor"
+# matcher sees the tool call itself: there the rewrite is skipped, dippy's deny
+# stands, and dippy (which ignores non-Bash tools) is told it is Bash.
+#
+# Wired in claude/settings.json under hooks.PreToolUse with matchers "Bash" and
+# "Monitor".
 set -euo pipefail
 
 input=$(cat)
+tool=$(printf '%s' "$input" | jq -r '.tool_name')
 command=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
-sandboxed=$(printf '%s' "$command" |
-  jq -Rrs 'sub("^(?<p>[^\"'"'"'`$<#]*?(^|[;&|(]\\s*))python3(?=\\s|$)"; "\(.p)sandbox python3")')
+sandboxed=$command
+if [ "$tool" = Bash ]; then
+  sandboxed=$(printf '%s' "$command" |
+    jq -Rrs 'sub("^(?<p>[^\"'"'"'`$<#]*?(^|[;&|(]\\s*))python3(?=\\s|$)"; "\(.p)sandbox python3")')
+fi
 if [ "$sandboxed" != "$command" ]; then
   rtk_exit=0
   rtk rewrite "$command" >/dev/null 2>&1 || rtk_exit=$?
   case $rtk_exit in 0 | 3) sandboxed=$command ;; esac
 fi
 out=$(printf '%s' "$input" |
-  jq -c --arg cmd "$sandboxed" '.tool_input.command = ($cmd | gsub("(?<p>^|[;&|(]\\s*)rtk\\s+((proxy|bypass)\\s+)?"; "\(.p)"))' |
+  jq -c --arg cmd "$sandboxed" '.tool_name = "Bash" | .tool_input.command = ($cmd | gsub("(?<p>^|[;&|(]\\s*)rtk\\s+((proxy|bypass)\\s+)?"; "\(.p)"))' |
   dippy)
 mode=$(printf '%s' "$input" | jq -r '.permission_mode // empty')
 
