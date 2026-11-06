@@ -17,13 +17,16 @@ export const meta = {
 //   ticket, item, design: file paths or null; step: the branch's line in the work item's
 //   Steps or null; pr: number or null; callers: review-callers output path or null;
 //   size: "small" | "not small"; languages: extensions; docs: [{path, words}];
-//   rules: rules files whose paths: glob matches a changed file;
+//   rules: paths (strings) of the rules files whose paths: glob matches a changed file;
 //   settled: decisions already made, as [{topic, quote, by}], or [];
 //   angles: the firing angles, docs excluded; exercise: false skips tester and verifier,
 //   with skip_reason.
 const A = args || {}
 if (!A.tree || !A.patch || !Array.isArray(A.angles)) {
   throw new Error('review-fanout needs args.tree, args.patch and args.angles')
+}
+if (!(A.rules || []).every(r => typeof r === 'string')) {
+  throw new Error('review-fanout needs args.rules as path strings, not doc-list entries')
 }
 
 // Each review-specialist angle's paragraph is its whole scope; reuse, simplification and
