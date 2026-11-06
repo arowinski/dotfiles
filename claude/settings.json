@@ -183,7 +183,6 @@
       "ListAgents",
       "Agent(Plan)",
       "Agent(statusline-setup)",
-      "Read(~/gat/gat-local/*.env)",
       "Read(~/gat/gat-local/.env*)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
