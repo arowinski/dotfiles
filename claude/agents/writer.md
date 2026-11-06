@@ -1,6 +1,6 @@
 ---
 name: writer
-description: Drafts text a colleague reads (review comments, review replies, PR bodies) from a brief. Spawned by the pr, post-review and triage-review skills only.
+description: Drafts text a colleague reads (review comments, review replies, PR bodies, Jira tickets) from a brief. Spawned by the pr, post-review, triage-review and jira skills only.
 tools: Read
 model: opus
 effort: medium

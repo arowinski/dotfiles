@@ -1,18 +1,22 @@
 ---
 name: jira
 description: New or rewritten Jira tickets: file a ticket or bug, track this, backlog it, TODOs into tickets, add acceptance criteria. "Jira" is usually unsaid.
-allowed-tools: mcp__atlassian__createJiraIssue, mcp__atlassian__editJiraIssue, mcp__atlassian__getJiraIssue, mcp__atlassian__getVisibleJiraProjects, mcp__atlassian__getJiraIssueTypeMetaWithFields, mcp__atlassian__getJiraProjectIssueTypesMetadata, mcp__atlassian__createIssueLink, mcp__atlassian__getIssueLinkTypes, Read
+allowed-tools: mcp__atlassian__createJiraIssue, mcp__atlassian__editJiraIssue, mcp__atlassian__getJiraIssue, mcp__atlassian__getVisibleJiraProjects, mcp__atlassian__getJiraIssueTypeMetaWithFields, mcp__atlassian__getJiraProjectIssueTypesMetadata, mcp__atlassian__createIssueLink, mcp__atlassian__getIssueLinkTypes, Read, Agent, SendMessage
 ---
 
 # Jira
 
-Create Jira tickets via Atlassian MCP. Apply clear-writing skill to all ticket text.
+Create Jira tickets via Atlassian MCP.
 
 ## Before creating
 
 1. Ask for **project key**; never assume
 2. **Issue type**: default to **Task** if not specified (most feature/infra/cleanup work is a Task; reserve Story for larger POC/epic-ish items, Bug for defects)
 3. Validate project with `mcp__atlassian__getVisibleJiraProjects` if unsure
+
+## Drafting
+
+The standby writer drafts all ticket text: the summary and description of a new or rewritten ticket, or a comment. Spawn it when the skill starts: a `writer` agent named `writer`, in the background, prompted to read § Writing good tickets in this file (absolute path) and wait for the brief, which you send by `SendMessage` once the facts are in. The brief carries the facts, never prose to polish: why the ticket exists and its driver ticket or PR, the outcome and each acceptance criterion, any risk that clears the Risks bar, deferred scope, and for a bug the repro steps, expected and actual. The writer sees nothing else of this session, so a fact missing from the brief is missing from the ticket; a `[?: ...]` gap goes back to the user before the draft is shown. A redraft goes to the standby writer by `SendMessage` with only the request; a deletion the user names exactly you make yourself. Ticket text the user supplies is used verbatim.
 
 ## Gate
 
