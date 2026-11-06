@@ -593,7 +593,10 @@ def parse_hook_log(days):
                 cmds = ask_cmds if prompted else classifier_cmds
                 m = re.search(r"ASK: (.+)$", line)
                 if m:
-                    for part in m.group(1).split(","):
+                    # A Confirm message has commas of its own ("…a pane, which may be…"):
+                    # a prompted ask counts only the command before each ": Confirm:".
+                    parts = re.findall(r"(?:^|, )([^,:]+): Confirm:", m.group(1)) if prompted else m.group(1).split(",")
+                    for part in parts:
                         # "parse error" names no command; "command substitution: X" is about X.
                         part = part.strip().removeprefix("command substitution: ")
                         cm = BASE_CMD.match(part)
