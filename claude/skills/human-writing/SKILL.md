@@ -23,6 +23,7 @@ Reject and rewrite if the draft contains:
 - Process narration as an opener ("I looked into it", "Dug into it", "Turns out", "After checking"). Open with the finding.
 - A colon joining two clauses ("Yes: the client refreshes it"). Write two sentences, or join with `so` / `but`.
 - `'s` standing for "has" ("the only place that's always had it" reads as "is"). Spell out `has`; `'s` for "is" stays.
+- In a PR comment or reply: a sentence the PR body, diff or thread already says, or a command, workspace or setup only you have (`ws db reset`).
 
 ## Permitted human voice
 
