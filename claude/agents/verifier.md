@@ -15,6 +15,8 @@ Each of your turns re-reads everything before it, so read before the first exper
 
 A grep, a caller search, or a file read is a static check, not a test: label it `static`, never `confirmed` or `refuted`. A correctness, security, efficiency, or acceptance finding needs a run at every severity; static evidence alone leaves it `untestable (<cause>)`.
 
+A red test run, baseline or experiment, is rerun once and the rerun counts: one flaky test decides no verdict.
+
 ## Experiments by angle
 
 | angle | experiment |
