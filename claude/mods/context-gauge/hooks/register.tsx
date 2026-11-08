@@ -4,6 +4,13 @@ import type { EngineInterface, Register } from 'claude-code'
 const percent = atom({ plugin: 'context-gauge', key: 'percent' } as const, null)
 const effort = atom({ plugin: 'context-gauge', key: 'effort' } as const, null)
 const item = atom({ plugin: 'context-gauge', key: 'item' } as const, null)
+const compactAt = { plugin: 'work-relay', key: 'compactAt' } as const
+
+function clockTime(ms: number) {
+  const at = new Date(ms)
+
+  return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+}
 
 // The work item the session's branch belongs to, by the same lookup the skills use;
 // none outside a repo, on a branch with no item, or when several items list it.
@@ -73,12 +80,14 @@ export const register: Register = on => {
     const now = await read($, percent)
     const level = await read($, effort)
     const id = await read($, item)
+    const { value: compactsAt = null } = await $.state.get(compactAt)
 
     if (now === null) {
       return next(e)
     }
 
-    const tail = [`◔ ${now}%`, level, id].filter(part => part !== null).join(' · ')
+    const compacts = compactsAt === null ? null : `compacts ${clockTime(compactsAt)}`
+    const tail = [`◔ ${now}%`, compacts, level, id].filter(part => part !== null).join(' · ')
 
     return next({ ...e, props: { ...e.props, tail } })
   })

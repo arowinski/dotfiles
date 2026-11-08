@@ -13,7 +13,9 @@
 #   claude-panes --sweep         park at IDLE_MINUTES, throttled (status tick)
 #   claude-panes --prune         drop stale @claude_session_id stamps
 #
-# Idleness is the transcript's mtime. Parking also needs claude to have no
+# Idleness counts from the transcript's last assistant entry (its mtime when it
+# has none): a compaction, the work-relay mod's idle one included, and mod rows
+# write to it with nobody there. Parking also needs claude to have no
 # `caffeinate` child (a turn is running) and no shell child (a Bash command,
 # background ones included), since both can outlast IDLE_MINUTES of silence.
 
@@ -88,6 +90,13 @@ fmt_age() {  # minutes -> 45m / 3h / 2d
     fi
 }
 
+last_reply() {  # transcript -> epoch seconds of its last assistant entry
+    local ts
+    ts=$(tail -c 4000000 "$1" | grep -F '"type":"assistant"' | tail -1 | jq -r '.timestamp // empty' 2>/dev/null) || return 1
+    [[ -n "$ts" ]] || return 1
+    date -j -u -f '%Y-%m-%dT%H:%M:%S' "${ts%%[.Z]*}" +%s 2>/dev/null
+}
+
 transcript_for() {  # session id + cwd -> transcript path, if it belongs there
     local sid="$1" cwd="$2"
     local slug="${cwd//\//-}"
@@ -123,7 +132,8 @@ while IFS='|' read -r pane pane_pid sid pane_active window_active session_attach
         continue
     }
 
-    age=$(( (now - $(stat -f %m "$file")) / 60 ))
+    seen=$(last_reply "$file") || seen=$(stat -f %m "$file")
+    age=$(( (now - seen) / 60 ))
     rows+=("$age|$pane|$cpid|${sid:0:8}|${cwd/#$HOME/~}")
 
     (( park && age >= idle_minutes )) || continue

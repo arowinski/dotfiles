@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import type { SessionCompactResult } from 'claude-code'
 import type { Engine, On } from 'claude-code/testing'
 
 const ITEM = '/repo/.git/claude/work/ENG-1.md'
@@ -19,6 +20,8 @@ const ITEM_TEXT = [
   '- `just lint` needs MIX_ENV=test',
 ].join('\n')
 
+const SUMMARY = { role: 'user', text: 'Summary of the conversation so far.', toolUses: [] } as const
+
 const harness = (on: On) => {
   const clock = mock.clock(on, { now: 1000 })
   const session = mock.session(on)
@@ -30,9 +33,26 @@ const harness = (on: On) => {
     itemText: ITEM_TEXT,
     branch: 'credits',
     mtimeMs: 2000,
+    contextTokens: 200_000,
+    isBusy: false,
+    compactions: [] as string[],
+    compacted: { messages: [SUMMARY] } as SessionCompactResult,
+    compactAt: undefined as number | null | undefined,
   }
 
   on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('turn.start', ($, e) => ({ turnId: e.turnId }))
+  on('state.set', { plugin: 'work-relay', key: 'compactAt' }, ($, e, next) => {
+    seen.compactAt = e.value
+
+    return next(e)
+  })
+  on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: seen.contextTokens, window: 1_000_000 }, rateLimits: [] } }))
+  on('session.compact', ($, e) => {
+    seen.compactions.push(e.instructions ?? '')
+
+    return seen.compacted
+  })
   on('command.register', ($, e) => ({ value: { command: e.name } }))
   on('command.run', ($, e) => {
     seen.commands.push(`/${e.command} ${e.args}`.trim())
@@ -44,6 +64,12 @@ const harness = (on: On) => {
       expect(e.argv).toEqual(['git', 'branch', '--show-current'])
 
       return { value: { exitCode: 0, stdout: `${seen.branch}\n`, stderr: '' } }
+    }
+
+    if (e.argv[0] === 'sh') {
+      expect(e.argv).toEqual(['sh', '-c', 'pgrep -P "$PPID" -x caffeinate'])
+
+      return { value: { exitCode: seen.isBusy ? 0 : 1, stdout: '', stderr: '' } }
     }
 
     expect(e.argv).toEqual(['work-item'])
@@ -224,6 +250,161 @@ test('ignores turns outside a fresh', async ($, on) => {
 
   expect(seen.commands).toEqual([])
   expect(seen.toasts).toEqual([])
+})
+
+const IDLE_MS = 20 * 60_000
+
+test('compacts a main session once it has been idle 20 minutes', async ($, on) => {
+  const { clock, seen } = harness(on)
+
+  await complete($)
+  await clock.advance(IDLE_MS - 1)
+  expect(seen.compactions).toEqual([])
+
+  await clock.advance(1)
+  expect(seen.compactions.length).toEqual(1)
+  expect(seen.compactions[0]).toContain('Quote the last assistant message in full')
+})
+
+test('loads the item after an idle compaction, saying the summary may be newer', async ($, on) => {
+  const { clock, loaded } = harness(on)
+
+  await complete($)
+  await clock.advance(IDLE_MS)
+
+  expect(loaded().map(note => note.split('\n')[0])).toEqual([
+    `The work item ${ITEM}, as it stands on disk; the summary above may be newer (other branches' Next lines left out):`,
+  ])
+})
+
+test('logs what the summarizer read from the cache', async ($, on) => {
+  const { clock, seen } = harness(on)
+
+  seen.compacted = {
+    messages: [SUMMARY],
+    tokensBefore: 412_000,
+    tokensAfter: 31_000,
+    usage: { input_tokens: 3, output_tokens: 5_800, cache_read_input_tokens: 405_000, cache_creation_input_tokens: 0 },
+  }
+  await complete($)
+  await clock.advance(IDLE_MS)
+
+  expect(seen.logs[0]).toEqual(
+    'idle compact: 412000 → 31000 tokens; summarizer read 405000 cached, wrote 0, 3 uncached, 5800 out',
+  )
+})
+
+test('records when the idle compaction will fire', async ($, on) => {
+  const { clock, seen } = harness(on)
+
+  await clock.set(5_000)
+  await complete($)
+
+  expect(seen.compactAt).toEqual(5_000 + IDLE_MS)
+})
+
+test('clears the fire time when a main turn starts', async ($, on) => {
+  const { seen } = harness(on)
+
+  await complete($)
+  await $.turn.start({ text: 'next', turnId: 't2' })
+
+  expect(seen.compactAt).toEqual(null)
+})
+
+test('a reload clears the fire time its cancelled timer left', async ($, on) => {
+  const { seen } = harness(on)
+
+  await complete($)
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+
+  expect(seen.compactAt).toEqual(null)
+})
+
+test('the clear in /t fresh stops the idle compaction', async ($, on) => {
+  const { clock, seen } = harness(on)
+
+  await runFresh($, clock)
+  await clock.advance(IDLE_MS)
+
+  expect(seen.compactAt).toEqual(null)
+  expect(seen.compactions).toEqual([])
+})
+
+test('a main turn starting before 20 minutes keeps the session as it is', async ($, on) => {
+  const { clock, seen } = harness(on)
+
+  await complete($)
+  await clock.advance(IDLE_MS / 2)
+  await $.turn.start({ text: '', turnId: 't2' })
+  await clock.advance(IDLE_MS)
+
+  expect(seen.compactions).toEqual([])
+})
+
+test('subagent turns neither hold off nor start the idle compaction', async ($, on) => {
+  const { clock, seen } = harness(on)
+
+  await complete($)
+  await clock.advance(IDLE_MS / 2)
+  await $.turn.start({ text: 'review', turnId: 'a1', agentId: 'agent-1' })
+  await complete($, { agentId: 'agent-1' })
+  await clock.advance(IDLE_MS / 2)
+  expect(seen.compactions.length).toEqual(1)
+
+  await clock.advance(IDLE_MS)
+  expect(seen.compactions.length).toEqual(1)
+})
+
+test('an interrupted turn starts no idle compaction', async ($, on) => {
+  const { clock, seen } = harness(on)
+
+  await complete($, { reason: 'aborted' })
+  await clock.advance(IDLE_MS)
+
+  expect(seen.compactions).toEqual([])
+})
+
+test('leaves an idle session under 150K tokens as it is', async ($, on) => {
+  const { clock, seen } = harness(on)
+
+  seen.contextTokens = 149_999
+  await complete($)
+  await clock.advance(IDLE_MS)
+
+  expect(seen.compactions).toEqual([])
+})
+
+test('leaves an idle session with background work running as it is', async ($, on) => {
+  const { clock, seen } = harness(on)
+
+  seen.isBusy = true
+  await complete($)
+  await clock.advance(IDLE_MS)
+
+  expect(seen.compactions).toEqual([])
+})
+
+test('compacts an idle session on a branch with no item, loading nothing', async ($, on) => {
+  const { clock, seen, loaded } = harness(on)
+
+  seen.item = { exitCode: 1, stdout: '' }
+  await complete($)
+  await clock.advance(IDLE_MS)
+
+  expect(seen.compactions.length).toEqual(1)
+  expect(loaded()).toEqual([])
+})
+
+test('loads nothing when a hook vetoes the idle compaction', async ($, on) => {
+  const { clock, seen, loaded } = harness(on)
+
+  seen.compacted = { skip: 'held by another plugin' }
+  await complete($)
+  await clock.advance(IDLE_MS)
+
+  expect(loaded()).toEqual([])
+  expect(seen.logs).toEqual([])
 })
 
 const writes = (on: On, files: Record<string, string>) => {

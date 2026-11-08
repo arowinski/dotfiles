@@ -1,4 +1,13 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, Timer } from 'claude-code'
+
+// Past the 16 min p90 gap between turns, inside the 1h prompt cache, and before
+// claude-panes parks the session at 30 min.
+const IDLE_MS = 20 * 60_000
+const IDLE_FLOOR_TOKENS = 150_000
+const IDLE_INSTRUCTIONS =
+  'Quote the last assistant message in full, with any question it asks and the options it offers: the user answers it when they come back.'
+// Drawn by context-gauge on the hint line.
+const compactAt = { plugin: 'work-relay', key: 'compactAt' } as const
 
 // The branch's work item path; null outside a repo, on a branch with no item,
 // or when several items list it.
@@ -56,21 +65,57 @@ function forBranch(item: string, branch: string) {
   return { text, entry }
 }
 
-// Hands the fresh conversation the item as written: it was rewritten seconds
-// ago, so /t read's drift checks would find nothing.
-async function loadItem($: EngineInterface, path: string) {
+// Hands the conversation the item as it stands, without /t read's drift checks:
+// those take a model turn, and after /t fresh the item was rewritten seconds ago.
+async function loadItem($: EngineInterface, path: string, label: string, provenance: string) {
   const branch = (await $.process.run(['git', 'branch', '--show-current'])).stdout.trim()
   const { text, entry } = forBranch(await $.fs.read(path), branch)
-  const note = `The work item ${path}, as the previous session wrote it before /clear (other branches' Next lines left out):\n\n${text}`
+  const note = `The work item ${path}, ${provenance} (other branches' Next lines left out):\n\n${text}`
   const appended = await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: note }] } })
 
   if (appended.deny !== undefined) {
-    $.ui.toast(`t fresh: item not loaded (${appended.deny}); run /t read`)
+    $.ui.toast(`${label}: item not loaded (${appended.deny}); run /t read`)
 
     return
   }
 
-  $.ui.log([`t fresh: loaded ${path}`, ...(entry.length > 0 ? entry : [`no Next line for ${branch}`])].join('\n'))
+  $.ui.log([`${label}: loaded ${path}`, ...(entry.length > 0 ? entry : [`no Next line for ${branch}`])].join('\n'))
+}
+
+// claude holds a caffeinate child while a turn or a background agent runs, the
+// signal claude-panes parks on. The API has no pid: the shell's parent is claude.
+async function isBusy($: EngineInterface) {
+  return (await $.process.run(['sh', '-c', 'pgrep -P "$PPID" -x caffeinate'])).exitCode === 0
+}
+
+async function isOverIdleFloor($: EngineInterface) {
+  return ((await $.session.usage()).context.tokens ?? 0) >= IDLE_FLOOR_TOKENS
+}
+
+async function compactIdle($: EngineInterface) {
+  if (!(await isOverIdleFloor($)) || (await isBusy($))) {
+    return
+  }
+
+  const compacted = await $.session.compact({ instructions: IDLE_INSTRUCTIONS })
+
+  if (compacted.skip !== undefined) {
+    return
+  }
+
+  // The summarizer's own request is in no transcript; this line lets a retro
+  // check that it reads the conversation from the prompt cache.
+  const { tokensBefore, tokensAfter, usage } = compacted
+  const spent = usage
+    ? `; summarizer read ${usage.cache_read_input_tokens} cached, wrote ${usage.cache_creation_input_tokens}, ${usage.input_tokens} uncached, ${usage.output_tokens} out`
+    : ''
+  $.ui.log(`idle compact: ${tokensBefore ?? '?'} → ${tokensAfter ?? '?'} tokens${spent}`)
+
+  const path = await findItem($)
+
+  if (path !== null) {
+    await loadItem($, path, 'idle compact', 'as it stands on disk; the summary above may be newer')
+  }
 }
 
 // A top-level item; designs and topic files under <ITEM>/ have shapes of their own.
@@ -144,12 +189,24 @@ export const register: Register = on => {
   // A /clear keeps the module loaded (no reload, no session.start), so this
   // survives into the fresh conversation; $.state is the session's.
   let saveStartedAt: number | null = null
+  let idleTimer: Timer | null = null
+
+  // Whether a timer was running, so its fire time needs clearing.
+  const stopIdleTimer = () => {
+    const wasRunning = idleTimer !== null
+    idleTimer?.cancel()
+    idleTimer = null
+
+    return wasRunning
+  }
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 't',
       description: 'Work item: save, read, list, or fresh (save, /clear, then load the item)',
     })
+    // A reload cancels the timer but keeps $.state.
+    await $.state.set(compactAt, null)
 
     return next(e)
   })
@@ -177,10 +234,39 @@ export const register: Register = on => {
     return { text: 'Saving the work item; /clear and loading it follow.' }
   })
 
+  // Any main turn, typed or not (a task notification, /loop, a teammate's message).
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined && stopIdleTimer()) {
+      await $.state.set(compactAt, null)
+    }
+
+    return next(e)
+  })
+
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
 
-    if (e.agentId !== undefined || saveStartedAt === null) {
+    if (e.agentId !== undefined) {
+      return result
+    }
+
+    if (stopIdleTimer()) {
+      await $.state.set(compactAt, null)
+    }
+
+    if (e.reason === 'answer' && (await isOverIdleFloor($))) {
+      idleTimer = $.clock.after(IDLE_MS, () => {
+        idleTimer = null
+        $.state
+          .set(compactAt, null)
+          .then(() => compactIdle($))
+          // Rejects when a turn started meanwhile.
+          .catch(error => $.ui.log(`idle compact: ${error}`, { to: 'debug' }))
+      })
+      await $.state.set(compactAt, (await $.clock.now()) + IDLE_MS)
+    }
+
+    if (saveStartedAt === null) {
       return result
     }
 
@@ -194,10 +280,14 @@ export const register: Register = on => {
       return result
     }
 
+    if (stopIdleTimer()) {
+      await $.state.set(compactAt, null)
+    }
+
     $.clock.after(0, () => {
       $.command
         .run({ command: 'clear' })
-        .then(() => loadItem($, path))
+        .then(() => loadItem($, path, 't fresh', 'as the previous session wrote it before /clear'))
         .catch(() => $.ui.toast('t fresh: /clear or loading the item failed'))
     })
 

@@ -94,6 +94,18 @@ test("follows an effort change and ignores a subagent's", async ($, on) => {
   expect(seen.tail).toEqual('◔ 10% · medium')
 })
 
+test("shows the clock time work-relay's idle compaction fires, after the fill", async ($, on) => {
+  const seen = harness(on)
+  const compactsAt = new Date(2026, 10, 2, 14, 32).getTime()
+
+  on('state.get', { plugin: 'work-relay' }, () => ({ value: { value: compactsAt, version: 1 } }))
+  await start($)
+  await step($, 'high')
+  await drawHint($)
+
+  expect(seen.tail).toEqual('◔ 10% · compacts 14:32 · high')
+})
+
 test("ends the dim tail with the branch's work item", async ($, on) => {
   const seen = harness(on)
 
