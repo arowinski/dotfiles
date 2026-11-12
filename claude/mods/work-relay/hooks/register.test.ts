@@ -463,6 +463,26 @@ test('refuses a Write whose Steps carry a status', async ($, on) => {
   expect(written).toEqual([])
 })
 
+test('refuses a decision credited to the user without their words', async ($, on) => {
+  const written = writes(on, { [ITEM]: ITEM_TEXT })
+  const line = '- Skip the snapshot ticket (user 11-04)'
+
+  const refused = await edit($, '- Dates in the local zone (user 10-16)', `- Dates in the local zone (user 10-16)\n${line}`)
+
+  expect(refused.deny).toContain(line)
+  expect(written).toEqual([])
+})
+
+test('takes a user decision that quotes them and an assumed one', async ($, on) => {
+  const written = writes(on, { [ITEM]: ITEM_TEXT })
+  const kept = '- Dates in the local zone (user 10-16)'
+
+  await edit($, kept, `${kept}\n- Skip the snapshot ticket (user 11-04: "skip it")`)
+  await edit($, kept, `${kept}\n- Skip the snapshot ticket (assumed 11-04)`)
+
+  expect(written).toEqual([ITEM, ITEM])
+})
+
 test('leaves alone a drifted line the edit keeps as it was', async ($, on) => {
   const kept = '- credits @2222222 (uncommitted): build the stacked table'
   const written = writes(on, { [ITEM]: ITEM_TEXT.replace('- credits @2222222: build the stacked table', kept) })

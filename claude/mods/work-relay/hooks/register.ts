@@ -125,6 +125,8 @@ const NEXT_LIKE = /^- .{0,60}?@`?[0-9a-f]{7,}/
 const NEXT_SHAPE = /^- `?[\w./-]+`? @`?[0-9a-f]{7,}`?:( \S|$)/
 // Words that only ever describe state; "draft" or "open" also name scope.
 const STEP_STATUS = /\b(merged|pushed|unpushed|committed|uncommitted|rebased|amended|in review|wip)\b/i
+// A decision credited to the user without their words is the model's own call.
+const UNQUOTED_USER = /\(user \d\d-\d\d(?!: ["“])/
 
 function sectionAt(text: string, index: number) {
   const heading = text.slice(0, index).match(/^## (.+)$/gm)?.pop()
@@ -132,7 +134,8 @@ function sectionAt(text: string, index: number) {
   return heading === undefined ? '' : heading.slice(3).trim()
 }
 
-// The Next and Steps lines the write adds that carry a status; lines it leaves
+// The Next and Steps lines the write adds that carry a status, and the Decisions
+// lines it adds that credit the user without a quote; lines it leaves
 // as they were are another session's to fix.
 function driftIn(section: string, before: string, after: string) {
   const kept = new Set(before.split('\n'))
@@ -144,7 +147,8 @@ function driftIn(section: string, before: string, after: string) {
     } else if (line.startsWith('- ') && !kept.has(line)) {
       const isOff =
         (section === 'Next' && NEXT_LIKE.test(line) && !NEXT_SHAPE.test(line)) ||
-        (section === 'Steps' && STEP_STATUS.test(line))
+        (section === 'Steps' && STEP_STATUS.test(line)) ||
+        (section === 'Decisions' && UNQUOTED_USER.test(line))
 
       if (isOff) {
         drift.push(line)
@@ -157,7 +161,7 @@ function driftIn(section: string, before: string, after: string) {
 
 function denial(drift: string[]) {
   return [
-    'Work item: Next is `- <branch> @<sha>: <action>` and Steps carry no status; commits, pushes and PR state come from git and gh. Rewrite these lines:',
+    'Work item: Next is `- <branch> @<sha>: <action>` and Steps carry no status; commits, pushes and PR state come from git and gh. A user decision quotes the words that settled it, `(user MM-DD: "<their words>")`; without them it is `(assumed MM-DD)`. Rewrite these lines:',
     ...drift,
   ].join('\n')
 }
