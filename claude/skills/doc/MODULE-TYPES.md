@@ -24,7 +24,7 @@ PubSub, accumulators), URL params. The render shows the assigns and the layout; 
 
 ## Oban worker
 
-Queue, `max_attempts`, retry/idempotency contract, side-effect/rollback policy on partial failure, unique
+Retry/idempotency contract, side-effect/rollback policy on partial failure, unique
 keys, `## Configuration` with the `config :app, Mod, …` snippet.
 
 ## Plug

@@ -82,14 +82,12 @@ Format: hard cap 120 chars/line; break at clause boundaries; rephrase sentences 
 ### 5. Cover per-type required fields
 
 Read the classified type's section in [`MODULE-TYPES.md`](MODULE-TYPES.md) and weave its fields into the prose, not a
-filled-in form. "Queue: default / Retries: 3" bullets fail; write "Runs on the `default` queue with 3
-attempts." Bullets only for 3+ genuinely parallel items. Types without a section (Controller, Mix task,
+filled-in form. Bullets only for 3+ genuinely parallel items. Types without a section (Controller, Mix task,
 pure helper): the four questions suffice.
 
 ### 6. Document each public construct
 
-- **`@doc`** on every public function: one-sentence active-voice summary, then preconditions, returns, edge
-  cases. Not on private functions (Elixir warns). No "Returns the X" tautologies.
+- **`@doc`** on every public function, to the floor in `elixir.md`. Not on private functions (Elixir warns).
 - **`@spec`** on every public function: match actual arity, honest nil-ability, `@type` aliases for repeated
   shapes. `any() -> any()` is worse than no spec.
 - **`@type t`** on every `defstruct`/`embedded_schema`: fields match exactly, `String.t() | nil` not
@@ -122,7 +120,12 @@ Check, in order:
 6. Sentence pass: read the draft sentence by sentence. Each one has a subject and a verb and opens on a
    word. One that opens on a backticked symbol or hangs a list off a colon ("Submitted or missing:
    `{...}`") is rewritten as a sentence
-7. Quality gates (`~/.claude/rules/elixir.md` and the section below): the opening and every sentence pass
+7. Length check: for each doc or comment that replaces an existing one, count both with `wc -w <<'EOF'`.
+   The rewrite is no longer than the original unless the original makes a claim the code contradicts,
+   cited with `path:line`, or fails the floor; cut it until it is, or name the exception in the report
+   with both counts and the cited line
+8. Names check: a backticked argument or variable of the code the doc covers goes into words, added or kept
+9. Quality gates (`~/.claude/rules/elixir.md` and the section below): the opening and every sentence pass
 
 ### 9. Return
 
@@ -134,8 +137,11 @@ The report is the only copy; compose each draft straight into it, never into a s
 Per file, in order:
 
 1. The draft: a diff for existing docs, the inline block for new ones. `@moduledoc false` is a one-line draft.
-2. One line on what changed (moduledoc, N @doc, N @spec, N @type).
-3. Every claim you could not verify against the code, named.
+2. Per edit, the step 8 check or gate its original fails; a doc failing none stays out of the draft. Per
+   comment kept, rewritten or added, the gotcha or looks-wrong choice it marks; one with neither is
+   drafted as a deletion.
+3. Step 8's length exceptions, or "none".
+4. Every claim you could not verify against the code, named.
 
 End the report with the file list and "Apply / Edit / Skip per file".
 
