@@ -13,6 +13,13 @@
                                     "modifiers": { "mandatory": ["control", "shift", "option", "command"] }
                                 },
                                 "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "comma",
+                                    "modifiers": { "mandatory": ["control", "shift", "option", "command"] }
+                                },
+                                "type": "basic"
                             }
                         ]
                     },
