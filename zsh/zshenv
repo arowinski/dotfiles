@@ -17,11 +17,6 @@ export DIRENV_LOG_FORMAT=
 
 eval "$(mise activate zsh)"
 
-# Workspace tooling (ws) ships in the workspace repo's bin/;
-# see $WS_LOCAL/docs/workspaces.md. Root overridable per machine, guarded when absent.
-export WS_LOCAL="${WS_LOCAL:-$HOME/gat/gat-local}"
-[ -d "$WS_LOCAL/bin" ] && export PATH="$WS_LOCAL/bin:$PATH"
-
 # mise activate prepends ~/.local/bin; re-prepend ~/.bin so our shims win.
 export PATH="$HOME/.bin:$PATH"
 
@@ -30,5 +25,5 @@ export PATH="$HOME/.bin:$PATH"
 # Append the shims dir as a fallback: it resolves whatever version the config pins.
 export PATH="$PATH:$HOME/.local/share/mise/shims"
 
-# Per-workspace env (ports, DB) is not loaded here: each worktree's mise.toml does it,
-# via `mise activate` above. See $WS_LOCAL/docs/workspaces.md, "Per-workspace env".
+# Per-workspace env (ports, DB) is not loaded here: gat-local's mise.toml loads it via
+# `gatt ws env-path`, through `mise activate` above. See gat-local's docs/workspaces.md.

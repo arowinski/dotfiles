@@ -12,8 +12,6 @@ for config in $HOME/.zsh/configs/*; do
   source $config
 done
 
-eval "$(direnv hook zsh)"
-
 for _cmd in kubectl helm mise; do
   if [[ $commands[$_cmd] ]]; then
     _cache="$HOME/.zsh/cache/_$_cmd"
