@@ -250,6 +250,7 @@ allow tmux
 ask tmux send-keys "Confirm: types into a pane, which may be a Claude session"
 allow rubocop
 allow shellcheck
+allow dscacheutil -q
 allow bundle show
 allow bundle info
 allow bundle outdated
