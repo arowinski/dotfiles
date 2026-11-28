@@ -13,7 +13,7 @@ allowed-tools: Bash(gh-comments:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash
 - **Author side**: the comments are on my PR and the ask is to act on them. Step 1, then read `author.md` in this skill's folder (steps 2–9).
 - **Reviewer side**: I left the comments and the ask is whether the author addressed them ("are my comments addressed?", "anything left?", "approvable?"). Step 1, then read `reviewer.md` in this skill's folder; it buckets by its own states.
 
-When the PR author is the user, it's author side. Otherwise, filter to the comments the user wrote and go reviewer side. A later turn on the other side, or one whose side file has left context after compaction, reads that side's file first.
+When the PR author is the user, it's author side. Otherwise, filter to the comments the user wrote and go reviewer side. Someone else's PR with no comments from the user fits neither side: ask what they want (summary, review, reply draft), and never start /review unasked. A later turn on the other side, or one whose side file has left context after compaction, reads that side's file first.
 
 ### 1. Fetch comments
 
