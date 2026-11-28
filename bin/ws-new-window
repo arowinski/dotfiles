@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
 #
-# tmux prefix+W: `ws new` plus a window on the new worktree, labelled with the
-# workspace name in capitals; prefix+a and D read the name back from the label.
-# `ws` itself stays tmux-free. Runs inside a display-popup, so a failure waits
-# long enough to be read before the popup closes.
+# tmux prefix+W: `gatt ws new` plus a window on the new worktree, labelled with
+# the workspace name in capitals; prefix+a and D read the name back from the
+# label. Without a name it takes the first free one of POOL. Runs inside a
+# display-popup, so a failure waits long enough to be read before the popup closes.
 set -euo pipefail
 
-if ! out="$(ws new "$@" 2>&1 | tee /dev/stderr)"; then
+POOL=(ant bee cat dog elk fox gnu hen)
+ark="$HOME/gat/ark"
+
+name="${1:-}"
+if [ -z "$name" ]; then
+  for name in "${POOL[@]}"; do [ -e "$ark-$name" ] || break; done
+  [ ! -e "$ark-$name" ] || { echo "every pool name is taken (${POOL[*]})"; sleep 3; exit 1; }
+fi
+
+cd "$ark"
+if ! gatt ws new --name "$name"; then
   sleep 3; exit 1
 fi
-dir="$(sed -n 's/^ws: created \(.*\) (branch .*)$/\1/p' <<<"$out")"
-[ -n "$dir" ] || { echo "ws-new-window: no 'created' line from ws new"; sleep 3; exit 1; }
 
-label="$(printf '%s' "${dir##*/ark-}" | tr '[:lower:]' '[:upper:]')"
-tmux new-window -n "$label" -c "$dir"
+tmux new-window -n "$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')" -c "$ark-$name"

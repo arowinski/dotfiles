@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Toggle-popup helper for `ws attach`. Runs process-compose attach inside a
+# Toggle-popup helper for a workspace's process-compose TUI. Runs it inside a
 # hidden tmux session so the popup is DISMISSABLE: keys in the popup go through
 # tmux's `popup` key-table, so prefix+a (bound to detach there) closes it.
 # The session persists detached → reopening is instant + process-compose keeps
@@ -10,16 +10,17 @@ set -euo pipefail
 name="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
 [ -n "$name" ] || { echo "usage: ws-popup <name>"; sleep 1; exit 0; }
 
-# Not grep -q on a pipe: its early exit can kill ws with SIGPIPE under pipefail.
-running="$(ws status)"
+# Not grep -q on a pipe: its early exit can kill gatt with SIGPIPE under pipefail.
+running="$(gatt ws list | awk 'NR > 1 && $3 == "running" { print $1 }')"
 if ! grep -qxF "$name" <<<"$running"; then
-  echo "ws: '$name' not running — boot it: ws run $name"
+  echo "gatt: '$name' not running — boot it: gatt ws run $name"
   sleep 1.5; exit 0
 fi
 
 session="_pc_${name}"
 if ! tmux has-session -t "$session" 2>/dev/null; then
-  tmux new-session -d -s "$session" "ws attach $name"
+  # On a terminal, `gatt ws run` attaches to a workspace that already runs.
+  tmux new-session -d -s "$session" "gatt ws run $name"
   tmux set-option -t "$session" prefix None        # all keys hit the key-table
   tmux set-option -t "$session" key-table popup     # → only popup binds catch
   tmux set-option -t "$session" status off
