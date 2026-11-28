@@ -295,10 +295,18 @@ const byId = new Map(findings.map(f => [f.id, f]))
 for (const f of findings) if (f.settled) Object.assign(f, { verdict: 'desk', cause: `settled: ${f.settled}` })
 const toVerify = findings.filter(f => !f.settled)
 
+// `stages` keeps every pass's own verdict, so the ledger can price each pass by what it settled;
+// `settled_by` only names the last pass that returned one.
+function stage(f, source, verdict) {
+  f.stages = { ...(f.stages || {}), [source]: verdict }
+}
+
 function apply(verdicts, source) {
   for (const v of (verdicts || [])) {
     const f = byId.get(v.id)
-    if (f) Object.assign(f, { verdict: v.verdict, cause: v.cause, command: v.command, output: v.output, settled_by: source })
+    if (!f) continue
+    stage(f, source, v.verdict)
+    Object.assign(f, { verdict: v.verdict, cause: v.cause, command: v.command, output: v.output, settled_by: source })
   }
 }
 
@@ -338,6 +346,7 @@ if (A.exercise === false) {
     ))
     for (const v of ((recheck && recheck.verdicts) || [])) {
       const f = byId.get(v.id)
+      if (f) stage(f, 'tester', v.verdict)
       if (f && (v.verdict === 'confirmed' || v.verdict === 'refuted')) {
         Object.assign(f, { verdict: v.verdict, cause: undefined, command: 'tester recheck', output: v.detail, settled_by: 'tester' })
       }

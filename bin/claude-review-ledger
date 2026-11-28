@@ -3,24 +3,39 @@
 applied (or posted, on someone else's PR), and which third-party inline PR
 comments no run raised.
 
-  claude-review-ledger add [--tree PATH] [--pr N] < rows    prints the run id
+  claude-review-ledger add [--tree PATH] [--pr N] [--patch PATH] < rows    prints the run id
   claude-review-ledger applied RUN N[,N...]
   claude-review-ledger stats [--since DATE] [--until DATE] [--by-effort]
-  claude-review-ledger misses [--since DATE]
+  claude-review-ledger misses [--since DATE] [--json]
   claude-review-ledger runs [--since DATE] [--until DATE]
+  claude-review-ledger backfill
 
 A row is tab-separated: number (- for a dropped finding), section, angle,
-path[:line], verdict, claim. Sections are the report's: blocker major nit
-polish info weak, and unlikely failed for the dropped ones. Verdicts are
-confirmed refuted static desk, "desk (settled)" for a finding a user decision
-settles, or "untestable (<cause>)"; a correctness, security, efficiency, or
-acceptance finding is refused as static or desk unless settled.
+path[:line], verdict, workflow ids, claim, reason. Sections are the report's:
+blocker major criteria nit polish info weak, and unlikely failed for the dropped ones.
+Verdicts are confirmed refuted static desk, "desk (settled)" for a finding a
+user decision settles, or "untestable (<cause>)"; a correctness, security,
+efficiency, or acceptance finding is refused as static or desk unless settled.
+Workflow ids are the review-fanout finding ids the row covers, comma-separated,
+or - for a finding from outside the workflow (docs, exercise). The reason says
+why an unlikely or failed finding was dropped, - for the others.
 
 Run inside Claude Code, add also records what each review agent the run
 spawned ran at (effort, model, turns, minutes, input tokens, estimated output
 tokens), read from the session's subagent transcripts; stats --by-effort
 compares those levels, reading output from the transcripts for runs recorded
-before add stored it.
+before add stored it. It also stores the run's review-fanout result in short
+(per finding: severity, confidence, angles, each pass's verdict) and the cost
+of each workflow agent by label (angle, merge, tester, tester recheck,
+verifier, verifier mutation), and refuses rows that leave a workflow finding
+out. --patch keeps a copy of the reviewed patch for misses. backfill stores
+the workflow result and label costs for runs recorded before add did, while
+their transcripts remain.
+
+misses sorts each comment by what the run saw: `before` (left before any run
+on the branch), `seen` (the commented line is in a kept patch of a run before
+it), `unseen` (kept patches lack it: a later push or an unchanged line), `?`
+(no kept patch). --since filters comments by creation date.
 
 runs reads the transcripts, not the ledger: per /review run (the review skill's
 start to its `claude-review-ledger add`), the main session's calls, cache reads,
@@ -32,18 +47,21 @@ import argparse
 import json
 import os
 import re
+import shutil
 import statistics
 import subprocess
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from output_estimate import Calls
 
 LEDGER = Path.home() / ".claude" / "review-ledger.jsonl"
+PATCHES = Path.home() / ".claude" / "review-patches"
 PROJECTS = Path.home() / ".claude" / "projects"
-SECTIONS = ("blocker", "major", "nit", "polish", "info", "weak", "unlikely", "failed")
+SECTIONS = ("blocker", "major", "criteria", "nit", "polish", "info", "weak", "unlikely", "failed")
 DROPPED = ("unlikely", "failed")
 VERDICTS = ("confirmed", "refuted", "untestable", "static", "desk")
 # Angles whose findings need a run at every severity (claude/agents/verifier.md)
@@ -73,9 +91,10 @@ def repo_slug(tree):
 
 def parse_row(lineno, raw):
     fields = [f.strip() for f in raw.split("\t")]
-    if len(fields) != 6:
-        sys.exit(f"row {lineno}: want 6 tab-separated fields, got {len(fields)}: {raw!r}")
-    n, section, angle, loc, verdict, claim = fields
+    if len(fields) != 8:
+        sys.exit(f"row {lineno}: want 8 tab-separated fields (number, section, angle, path[:line], verdict,"
+                 f" workflow ids, claim, reason), got {len(fields)}: {raw!r}")
+    n, section, angle, loc, verdict, ids, claim, reason = fields
     if section not in SECTIONS:
         sys.exit(f"row {lineno}: section {section!r} not one of {' '.join(SECTIONS)}")
     untestable = re.fullmatch(r"untestable \((.+)\)", verdict)
@@ -89,6 +108,11 @@ def parse_row(lineno, raw):
                  " 'untestable (<cause>)'")
     if section in DROPPED and n != "-" or section not in DROPPED and not n.isdigit():
         sys.exit(f"row {lineno}: a {section} finding takes {'-' if section in DROPPED else 'its report number'}, got {n!r}")
+    if ids != "-" and not re.fullmatch(r"\d+(,\d+)*", ids):
+        sys.exit(f"row {lineno}: workflow ids must be comma-separated numbers or -, got {ids!r}")
+    if (section in DROPPED) == (reason == "-"):
+        sys.exit(f"row {lineno}: a {section} finding takes "
+                 f"{'the reason it was dropped' if section in DROPPED else '- as its reason'}, got {reason!r}")
     m = re.fullmatch(r"(.+?)(?::(\d+)(?:-\d+)?)?", loc)
     row = {
         "n": None if n == "-" else int(n),
@@ -99,6 +123,10 @@ def parse_row(lineno, raw):
         "verdict": verdict,
         "claim": claim,
     }
+    if ids != "-":
+        row["ids"] = [int(x) for x in ids.split(",")]
+    if reason != "-":
+        row["reason"] = reason
     if cause:
         row["cause"] = cause
     return row
@@ -117,10 +145,12 @@ def load():
         e = json.loads(line)
         if "findings" in e:
             runs[e["run"]] = e
-        elif "agents" in e:  # backfilled for a run recorded before add read transcripts
-            runs[e["run"]].setdefault("agents", e["agents"])
-        else:
+        elif "applied" in e:
             applied.setdefault(e["run"], set()).update(e["applied"])
+        else:  # backfilled for a run recorded before add stored these keys
+            for key, value in e.items():
+                if key not in ("run", "at"):
+                    runs[e["run"]].setdefault(key, value)
     return runs, applied
 
 
@@ -133,66 +163,112 @@ def local_time(ts):
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
 
 
-def review_agents(session, after, before=None):
-    """Per review agent type, what the session's subagents first active after `after`
-    (and not after `before`) ran at.
+def agent_usage(path):
+    """What one subagent transcript ran at: its type, efforts, models, message times,
+    turns, fresh and cache-read input, and estimated output.
 
     A transcript repeats an API message once per content block, so turns and
     tokens count each message id once."""
-    kinds = {}
-    for path in PROJECTS.glob(f"*/{session}/subagents/**/agent-*.jsonl"):
-        kind, efforts, models, times, seen = None, Counter(), Counter(), [], set()
-        fresh = cache_read = 0
-        written = Calls()
-        with open(path) as f:
-            for line in f:
-                try:
-                    e = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if e.get("type") != "assistant" or "timestamp" not in e:
-                    continue
-                kind = e.get("attributionAgent", kind)
-                times.append(local_time(e["timestamp"]))
-                msg = e.get("message") or {}
-                if msg.get("id"):
-                    written.add(msg)
-                if msg.get("id") in seen:
-                    continue
-                seen.add(msg.get("id"))
-                efforts[e.get("effort", "none")] += 1
-                models[msg.get("model")] += 1
-                u = msg.get("usage") or {}
-                fresh += (u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0)
-                cache_read += u.get("cache_read_input_tokens") or 0
-        if (kind not in REVIEW_AGENTS or not times or (after and min(times) <= after)
-                or (before and min(times) > before)):
-            continue
-        k = kinds.setdefault(kind, {"efforts": Counter(), "models": Counter(), "agents": 0,
-                                    "turns": 0, "minutes": 0.0, "fresh": 0, "cache_read": 0, "output": 0})
-        k["efforts"] += efforts
-        k["models"] += models
-        k["agents"] += 1
-        k["turns"] += len(seen)
-        times.sort()
-        gaps = ((b - a).total_seconds() / 60 for a, b in zip(times, times[1:]))
-        k["minutes"] += sum(g for g in gaps if g < IDLE_MINUTES)
-        k["fresh"] += fresh
-        k["cache_read"] += cache_read
-        k["output"] += sum(written.output(i) for i in seen if i)
+    kind, efforts, models, times, seen = None, Counter(), Counter(), [], set()
+    fresh = cache_read = 0
+    written = Calls()
+    with open(path) as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if e.get("type") != "assistant" or "timestamp" not in e:
+                continue
+            kind = e.get("attributionAgent", kind)
+            times.append(local_time(e["timestamp"]))
+            msg = e.get("message") or {}
+            if msg.get("id"):
+                written.add(msg)
+            if msg.get("id") in seen:
+                continue
+            seen.add(msg.get("id"))
+            efforts[e.get("effort", "none")] += 1
+            models[msg.get("model")] += 1
+            u = msg.get("usage") or {}
+            fresh += (u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0)
+            cache_read += u.get("cache_read_input_tokens") or 0
+    return {"kind": kind, "efforts": efforts, "models": models, "times": sorted(times), "turns": len(seen),
+            "fresh": fresh, "cache_read": cache_read, "output": sum(written.output(i) for i in seen if i)}
+
+
+def summed(usages):
+    """Agents grouped under one key, as the ledger stores them."""
+    efforts, models = Counter(), Counter()
+    minutes = 0.0
+    for u in usages:
+        efforts += u["efforts"]
+        models += u["models"]
+        gaps = ((b - a).total_seconds() / 60 for a, b in zip(u["times"], u["times"][1:]))
+        minutes += sum(g for g in gaps if g < IDLE_MINUTES)
     return {
-        kind: {
-            "effort": k["efforts"].most_common(1)[0][0],
-            "model": k["models"].most_common(1)[0][0],
-            "agents": k["agents"],
-            "turns": k["turns"],
-            "minutes": round(k["minutes"], 1),
-            "fresh": k["fresh"],
-            "cache_read": k["cache_read"],
-            "output": k["output"],
-        }
-        for kind, k in kinds.items()
+        "effort": efforts.most_common(1)[0][0] if efforts else None,
+        "model": models.most_common(1)[0][0] if models else None,
+        "agents": len(usages),
+        "turns": sum(u["turns"] for u in usages),
+        "minutes": round(minutes, 1),
+        "fresh": sum(u["fresh"] for u in usages),
+        "cache_read": sum(u["cache_read"] for u in usages),
+        "output": sum(u["output"] for u in usages),
     }
+
+
+def review_agents(session, after, before=None):
+    """Per review agent type, what the session's subagents first active after `after`
+    (and not after `before`) ran at."""
+    kinds = defaultdict(list)
+    for path in PROJECTS.glob(f"*/{session}/subagents/**/agent-*.jsonl"):
+        u = agent_usage(path)
+        if (u["kind"] not in REVIEW_AGENTS or not u["times"] or (after and u["times"][0] <= after)
+                or (before and u["times"][0] > before)):
+            continue
+        kinds[u["kind"]].append(u)
+    return {kind: summed(usages) for kind, usages in kinds.items()}
+
+
+def fanout_run(session, after, before):
+    """The session's last review-fanout workflow started after `after` and not after
+    `before`: its result file, or None."""
+    found = []
+    for path in PROJECTS.glob(f"*/{session}/workflows/wf_*.json"):
+        try:
+            wf = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        if "review-fanout" not in (wf.get("scriptPath") or "") or not wf.get("result"):
+            continue
+        start = datetime.fromtimestamp(wf["startTime"] / 1000)
+        if (not after or start > after) and start <= before:
+            found.append((start, path, wf))
+    return max(found, key=lambda x: x[0])[1:] if found else None
+
+
+def workflow_record(path, wf):
+    """The run's review-fanout result in short, and each of its agents' cost by label."""
+    result = wf["result"]
+    keep = ("id", "angles", "severity", "confidence", "verdict", "settled_by", "stages")
+    record = {
+        "id": wf["runId"],
+        "findings": [{**{k: f[k] for k in keep if k in f}, **({"settled": True} if f.get("settled") else {})}
+                     for f in result.get("findings", [])],
+        "dropped": len(result.get("dropped") or []),
+        "failed_angles": (result.get("coverage") or {}).get("failed_angles", []),
+    }
+    tester = result.get("tester")
+    if tester:
+        record["tester"] = {"blocked": bool(tester.get("blocked")),
+                            "lines": dict(Counter(l.get("result") for l in tester.get("lines") or []))}
+    labels = defaultdict(list)
+    for agent in path.parent.parent.glob(f"subagents/workflows/{wf['runId']}/agent-*.jsonl"):
+        meta = agent.with_suffix(".meta.json")
+        label = json.loads(meta.read_text()).get("description", "?") if meta.exists() else "?"
+        labels[label].append(agent_usage(agent))
+    return record, {label: summed(usages) for label, usages in labels.items()}
 
 
 def cmd_add(args):
@@ -206,6 +282,8 @@ def cmd_add(args):
         sys.exit(f"these findings need a run, not static or desk: {listed}. Send them together to one fresh"
                  " verifier agent and record their new verdicts, or record 'untestable (<cause>)' with what"
                  " blocked each run")
+    if args.patch and not Path(args.patch).is_file():
+        sys.exit(f"no patch at {args.patch}")
     now = datetime.now().replace(microsecond=0)
     run = now.strftime("%Y%m%d-%H%M%S")
     entry = {
@@ -221,16 +299,69 @@ def cmd_add(args):
     if session:
         runs, _ = load()
         entry["session"] = session
-        entry["agents"] = run_agents(session, now, [r["at"] for r in runs.values() if r.get("session") == session])
+        session_ats = [r["at"] for r in runs.values() if r.get("session") == session]
+        entry["agents"] = run_agents(session, now, session_ats)
+        found = fanout_run(session, previous_run(now, session_ats), now)
+        if found:
+            entry["workflow"], entry["labels"] = workflow_record(*found)
+            check_ids(rows, entry["workflow"])
+    if args.patch:
+        PATCHES.mkdir(exist_ok=True)
+        shutil.copyfile(args.patch, PATCHES / f"{run}.patch")
+        entry["patch"] = True
     append(entry)
     print(run)
+
+
+def check_ids(rows, workflow):
+    """Refuse rows that name a finding the workflow never returned, or leave one out:
+    a workflow finding with no row is lost from every later count."""
+    known = {f["id"]: f for f in workflow["findings"]}
+    named = {i for r in rows for i in r.get("ids", [])}
+    if named - known.keys():
+        sys.exit(f"workflow ids {', '.join(map(str, sorted(named - known.keys())))} are not in the run's"
+                 f" review-fanout result ({len(known)} findings)")
+    left = sorted(known.keys() - named)
+    if left:
+        listed = "; ".join(f"{i} {','.join(known[i].get('angles', []))}" for i in left)
+        sys.exit(f"workflow findings with no row: {listed}. Give each a row (a finding merged into another"
+                 " lists both ids on one row; a dropped one is an unlikely or failed row)")
+
+
+def previous_run(at, session_ats):
+    """The session's last run recorded before `at`, or None."""
+    return max((p for p in (datetime.fromisoformat(a) for a in session_ats) if p < at), default=None)
 
 
 def run_agents(session, at, session_ats):
     """The review agents of the session's run recorded at `at`: those first active after the
     session's previous run, given every run's `at` in the session."""
-    previous = (datetime.fromisoformat(a) for a in session_ats)
-    return review_agents(session, max((p for p in previous if p < at), default=None), before=at)
+    return review_agents(session, previous_run(at, session_ats), before=at)
+
+
+def cmd_backfill(args):
+    """Store the workflow result and label costs of every run recorded before add stored
+    them, while the session's transcripts remain."""
+    runs, _ = load()
+    sessions = {r["run"]: r["session"] for r in runs.values() if r.get("session")}
+    sessions.update(sessions_by_output({r["run"] for r in runs.values() if "session" not in r}))
+    session_ats = defaultdict(list)
+    for run_id, session in sessions.items():
+        session_ats[session].append(runs[run_id]["at"])
+    filled = 0
+    for run_id, session in sorted(sessions.items()):
+        run = runs[run_id]
+        if "workflow" in run:
+            continue
+        at = datetime.fromisoformat(run["at"])
+        found = fanout_run(session, previous_run(at, session_ats[session]), at)
+        if not found:
+            continue
+        workflow, labels = workflow_record(*found)
+        append({"run": run_id, "at": datetime.now().isoformat(timespec="seconds"),
+                "workflow": workflow, "labels": labels})
+        filled += 1
+    print(f"backfilled {filled} of {len(runs)} runs; the rest predate the workflow or lost their transcripts")
 
 
 def sessions_by_output(run_ids):
@@ -363,10 +494,74 @@ def third_party_comments(repo, pr, me):
     out = run_cmd(
         "gh", "api", f"repos/{repo}/pulls/{pr}/comments", "--paginate", "--jq",
         ".[] | select(.in_reply_to_id == null and .user.type == \"User\")"
-        " | {path, line: (.line // .original_line), user: .user.login, url: .html_url, body}",
+        " | {path, line: (.line // .original_line), user: .user.login, url: .html_url, body, created_at,"
+        " diff_hunk}",
     )
     comments = [json.loads(l) for l in out.splitlines() if l]
     return [c for c in comments if c["user"] not in (author, me)]
+
+
+def patch_lines(run_id):
+    """Per file of a kept patch, its added and removed lines as (new or old line number, text)."""
+    path = PATCHES / f"{run_id}.patch"
+    if not path.exists():
+        return None
+    files, cur, old, new = {}, None, 0, 0
+    for line in path.read_text(errors="replace").splitlines():
+        if line.startswith("+++ "):
+            cur = files.setdefault(line[4:].removeprefix("b/"), {"+": [], "-": []})
+        elif line.startswith("--- "):
+            continue
+        elif line.startswith("@@"):
+            m = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)", line)
+            old, new = int(m.group(1)), int(m.group(2))
+        elif cur is None:
+            continue
+        elif line.startswith("+"):
+            cur["+"].append((new, line[1:].strip()))
+            new += 1
+        elif line.startswith("-"):
+            cur["-"].append((old, line[1:].strip()))
+            old += 1
+        else:
+            old += 1
+            new += 1
+    return files
+
+
+def commented_code(comment):
+    """The diff side and stripped text of the line a comment sits on: its hunk's last line."""
+    last = (comment.get("diff_hunk") or "").rstrip("\n").rsplit("\n", 1)[-1]
+    side = "-" if last.startswith("-") else "+"
+    return side, last[1:].strip()
+
+
+def placement(comment, group):
+    """Whether a run on the branch saw the commented line, and where: (class, run, run-side line)."""
+    if all(comment["created_at"] < utc(r["at"]) for r in group):
+        return "before", None, None
+    side, text = commented_code(comment)
+    kept = False
+    for run in sorted(group, key=lambda r: r["at"], reverse=True):
+        if utc(run["at"]) > comment["created_at"]:
+            continue
+        files = patch_lines(run["run"])
+        if files is None:
+            continue
+        kept = True
+        for path, lines in files.items():
+            if not same_file(path, comment["path"]):
+                continue
+            hits = [n for n, t in lines[side] if text and t == text]
+            if hits:
+                at = min(hits, key=lambda n: abs(n - (comment["line"] or n)))
+                return "seen", run, at
+    return ("unseen" if kept else "?"), None, None
+
+
+def utc(at):
+    """A ledger `at` (local, naive) as GitHub's UTC timestamp string, for comparison."""
+    return datetime.fromisoformat(at).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def same_file(a, b):
@@ -377,55 +572,95 @@ def same_file(a, b):
     return long == short or long.endswith("/" + short)
 
 
-def near(finding, comment):
-    if not same_file(finding["path"], comment["path"]):
+def near(finding, path, line):
+    """A finding on the same file within NEAR lines; a file-level finding matches only a
+    file-level comment, or it would claim every comment in its file."""
+    if not same_file(finding["path"], path):
         return False
-    return finding["line"] is None or comment["line"] is None or abs(finding["line"] - comment["line"]) <= NEAR
+    if finding["line"] is None or line is None:
+        return finding["line"] is None and line is None
+    return abs(finding["line"] - line) <= NEAR
 
 
 def cmd_misses(args):
     runs, _ = load()
+    # A PR gathers its comments within weeks of its last run: older branches go unqueried.
+    oldest = (datetime.fromisoformat(args.since) - timedelta(days=30)).isoformat() if args.since else ""
     groups = defaultdict(list)
     for run in runs.values():
-        if run["repo"] and in_window(run, args.since):
-            groups[(run["repo"], run["branch"])].append(run)
+        if not run["repo"] or run["branch"] == "HEAD" and not run["pr"]:
+            continue
+        branch = run["branch"] if run["branch"] != "HEAD" else f"HEAD#{run['pr']}"
+        groups[(run["repo"], branch)].append(run)
+    groups = {k: g for k, g in groups.items() if max(r["at"] for r in g) >= oldest}
     if not groups:
         return
     me = run_cmd("gh", "api", "user", "--jq", ".login")
-    no_pr = 0
-    for (repo, branch), group in sorted(groups.items()):
+
+    def fetch(key):
+        repo, branch = key
         try:
-            pr = pr_for(repo, branch, next((r["pr"] for r in group if r["pr"]), None))
-            if not pr:
-                no_pr += 1
-                continue
-            comments = third_party_comments(repo, pr, me)
+            pr = pr_for(repo, branch, next((r["pr"] for r in groups[key] if r["pr"]), None))
+            return pr, third_party_comments(repo, pr, me) if pr else []
         except subprocess.CalledProcessError as e:
-            print(f"skip {repo} {branch}: {e.stderr.strip().splitlines()[0] if e.stderr.strip() else e}")
+            print(f"skip {repo} {branch}: {e.stderr.strip().splitlines()[0] if e.stderr.strip() else e}",
+                  file=sys.stderr)
+            return None, None
+
+    keys = sorted(groups)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        fetched = dict(zip(keys, pool.map(fetch, keys)))
+    no_pr, records = 0, []
+    for (repo, branch), group in ((k, groups[k]) for k in keys):
+        pr, comments = fetched[(repo, branch)]
+        if comments is None:
             continue
+        if not pr:
+            no_pr += 1
+            continue
+        comments = [c for c in comments if not args.since or c["created_at"][:10] >= args.since]
         if not comments:
             continue
-        findings = [f for r in group for f in r["findings"]]
-        lines, raised, dropped = [], 0, 0
+        mine = []
         for c in comments:
-            hits = [f for f in findings if near(f, c)]
+            cls, run, line = placement(c, group)
+            pool = run["findings"] if run else [f for r in group for f in r["findings"]]
+            hits = [f for f in pool if near(f, c["path"], line if run else c["line"])]
             kept = [f for f in hits if f["section"] not in DROPPED]
-            body = c["body"].strip().splitlines()[0][:100] if c["body"].strip() else ""
-            loc = f"{c['path']}:{c['line']}" if c["line"] else c["path"]
-            if kept:
-                raised += 1
-            elif hits:
-                dropped += 1
-                why = ", ".join(f"{f['angle']} {f['section']}" for f in hits)
-                lines.append(f"  dropped {loc} @{c['user']} [{why}] {body} {c['url']}")
-            else:
-                lines.append(f"  missed  {loc} @{c['user']} {body} {c['url']}")
-        print(f"{repo}#{pr} ({branch}, {len(group)} run{'s' * (len(group) > 1)}): {len(comments)} comments,"
-              f" {raised} raised, {dropped} dropped, {len(comments) - raised - dropped} missed")
-        if lines:
-            print("\n".join(lines))
+            mine.append({
+                "repo": repo, "pr": pr, "branch": branch, "path": c["path"], "line": c["line"],
+                "user": c["user"], "created_at": c["created_at"], "url": c["url"], "class": cls,
+                "outcome": "raised" if kept else "dropped" if hits else "missed",
+                "findings": [{"angle": f["angle"], "section": f["section"], "claim": f["claim"],
+                              **({"reason": f["reason"]} if f.get("reason") else {})} for f in (kept or hits)],
+                "body": c["body"].strip().splitlines()[0][:100] if c["body"].strip() else "",
+            })
+        records += mine
+        if args.json:
+            continue
+        count = Counter(m["outcome"] for m in mine)
+        print(f"{repo}#{pr} ({branch}, {len(group)} run{'s' * (len(group) > 1)}): {len(mine)} comments,"
+              f" {count['raised']} raised, {count['dropped']} dropped, {count['missed']} missed")
+        for m in mine:
+            loc = f"{m['path']}:{m['line']}" if m["line"] else m["path"]
+            why = "".join(f" [{f['angle']} {f['section']}: {f['claim']}"
+                          + (f"; dropped because {f['reason']}" if "reason" in f else "") + "]"
+                          for f in m["findings"])
+            print(f"  {m['outcome']:<7} {m['class']:<6} {loc} @{m['user']}{why} {m['body']} {m['url']}")
+    if args.json:
+        for m in records:
+            print(json.dumps(m))
+        return
     if no_pr:
         print(f"{no_pr} reviewed branch{'es' * (no_pr > 1)} with no PR yet")
+    outcomes = Counter(m["outcome"] for m in records)
+    missed = [m for m in records if m["outcome"] == "missed"]
+    by_class = Counter(m["class"] for m in missed)
+    by_user = Counter(m["user"] for m in missed if m["class"] == "seen")
+    print(f"totals: {len(records)} comments; raised {outcomes['raised']}, dropped {outcomes['dropped']},"
+          f" missed {outcomes['missed']} (seen {by_class['seen']}, unseen {by_class['unseen']},"
+          f" before {by_class['before']}, ? {by_class['?']}); missed seen by commenter: "
+          + (", ".join(f"{u} {n}" for u, n in by_user.most_common()) or "none"))
 
 
 def call_usage(msg):
@@ -563,7 +798,10 @@ def main():
     add = sub.add_parser("add", help="record a run's findings from tab-separated rows on stdin")
     add.add_argument("--tree", default=".", help="the review tree (default: current directory)")
     add.add_argument("--pr", type=int, help="PR number when the review scope was a PR")
+    add.add_argument("--patch", help="the reviewed patch, kept for misses")
     add.set_defaults(fn=cmd_add)
+    bf = sub.add_parser("backfill", help="store workflow results and label costs for runs recorded without them")
+    bf.set_defaults(fn=cmd_backfill)
     ap = sub.add_parser("applied", help="record which findings of a run were applied")
     ap.add_argument("run")
     ap.add_argument("numbers", help="comma-separated finding numbers")
@@ -575,7 +813,8 @@ def main():
                     help="per review agent and effort: findings, applied rate, and cost")
     st.set_defaults(fn=cmd_stats)
     mi = sub.add_parser("misses", help="third-party inline PR comments no run raised")
-    mi.add_argument("--since", help="YYYY-MM-DD, inclusive")
+    mi.add_argument("--since", help="YYYY-MM-DD, inclusive: comments created since")
+    mi.add_argument("--json", action="store_true", help="one JSON object per comment")
     mi.set_defaults(fn=cmd_misses)
     ru = sub.add_parser("runs", help="per /review run: main-session cost, wall time, tester, second pass, agent tokens")
     ru.add_argument("--since", help="YYYY-MM-DD, inclusive")
