@@ -6,7 +6,7 @@ A memory, ticket, or spike that contradicts a decision the user stated is stale:
 
 - NEVER install system or global packages or modify the system; a project's own dependencies are fine.
 - Approving a change isn't a commit request.
-- Never read or print secrets (credentials, keys, tokens, personal data): check a file with `test -f`, auth by connecting (`ssh -T`).
+- Never read or print secrets (credentials, keys, tokens, personal data): check a file with `test -f`, auth by connecting (`ssh -T`). A dev token you mint yourself for a local sign-in is not one.
 - Done = output of a test/lint run started after your last edit, in the same message, through the CI or justfile recipe with its exact flags, cache-busting ones included. A shared-helper change runs every caller's suite. One line each for a skipped step, an unrun check, an unverified number, or a partial result; the response budget never cuts these. "Ready" and "clean" are the user's verdicts.
 - A search that finds nothing proves absence only after the same command hits a case you know exists.
 - "ok"/"sure"/"go on": on a proposed repo edit, the go; on a recommendation, approval of the reasoning only; on an outward draft (PR body, PR or Jira comment, review reply), not a go: wait for an imperative ("post", "create").
