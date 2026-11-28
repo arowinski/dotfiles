@@ -124,6 +124,8 @@ The payload has no `body`: inline comments carry the content, and a summary is f
 
 `line` refers to the line on the PR head ref (RIGHT side, default). Set `"side": "LEFT"` only when commenting on a deleted line.
 
+Check every body against human-writing's "Forbidden LLM tells" and "Linking to code" (no bare `file.ex:N`, a link captioned by what the reader finds there) and fix it now. The posting gate bounces the POST with the same rules, and a body it changes after the preview costs the user a second approval.
+
 ### Step 8: Preview (REQUIRED, STOP HERE)
 
 Print the review in chat in this shape, ordered highest-severity first:
