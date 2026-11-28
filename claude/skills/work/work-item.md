@@ -49,7 +49,7 @@ Ticket: https://<host>/browse/ENG-1480
 - Steps carry the branch, its scope, the PR number once there is one, and its design once there is one; never a status. State comes from `gh pr view <branch>` and git when it's needed.
 - Next has one line per active branch, `- <branch> @<short sha>: <action>`, with any later steps on indented lines under it. No status in it either: commits since the sha and PR state come from git and gh.
 - Decisions are facts ending in `(<who> MM-DD)`: `user` with the user's words that settled it (`(user 10-12: "keep it on schedules")`); `assumed` for a recommendation the user didn't answer, or answered with a bare "ok"/"go"; otherwise the source named (`plan`, the ticket, a person, another item). Decisions and Ruled out are settled: anything that proposes work reads both first and never proposes their opposite.
-- Beside the file, under `<ITEM>/`: one design per branch (`<branch>.md`, written by /design) and `follow-ups.md` (findings outside every branch's scope and postponed fixes, one line each with evidence; `/work list` runs them when the item closes).
+- Beside the file, under `<ITEM>/`: one design per branch (`<branch>.md`, written by /design) and `follow-ups.md` (findings outside every branch's scope and postponed fixes, one line each with evidence; the item stays until `/work list` triage has cleared them, then closes).
 
 ## Writing to it
 

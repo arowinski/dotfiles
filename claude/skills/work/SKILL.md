@@ -15,7 +15,7 @@ The state lives in the branch's work item. Read [`work-item.md`](work-item.md) f
 
 - **Save**: the ask is to record state ("write a handover", "hand this off"), or context is about to run out mid-task.
 - **Read**: the ask is to pick work up ("read the handoff", "where did we leave off").
-- **List**: the ask is a survey across items or closing finished ones ("what's parked", "list the handovers", "what follow-ups are open").
+- **List**: the ask is a survey across items, closing finished ones, or triaging their follow-ups ("what's parked", "list the handovers", "what follow-ups are open", "triage the follow-ups").
 
 No argument and the branch's item has a Next line for it → read. Otherwise → save.
 

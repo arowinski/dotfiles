@@ -10,7 +10,9 @@
 #   work-item              # the current branch's item
 #   work-item <branch>
 #   work-item list         # every item, tab-separated: status, item, branches,
-#                          # follow-ups count, first open Next line
+#                          # follow-ups count, first open Next line (finished: the
+#                          # follow-ups' age)
+#   work-item close <ITEM> # delete an item with no follow-ups left
 #
 # Exit 0: one item, its path on stdout.
 # Exit 1: none. A branch that looks like a ticket ID gets the path its item would
@@ -20,11 +22,40 @@
 #
 # list marks a Steps branch merged (its PR merged), open (a local or remote branch
 # exists) or gone, and an item finished when no branch is open; finished items
-# come last.
+# come last, their last column the days since follow-ups.md was written ("-" with
+# none).
+#
+# close refuses (exit 1) while <ITEM>/follow-ups.md has lines; otherwise it
+# deletes <ITEM>.md and <ITEM>/.
 set -euo pipefail
 
+# Follow-up lines: bullets plus table rows, a table's header row not counted.
+count_lines() {
+  awk '/^- / { n++ } /^\|/ { if ($0 ~ /^\|[ :|-]+$/) n--; else n++ } END { print n + 0 }' "$1"
+}
+
+mtime() {
+  stat -f %m "$1" 2>/dev/null || stat -c %Y "$1"
+}
+
+age_days() {
+  echo "$((($(date +%s) - $(mtime "$1")) / 86400))d"
+}
+
+close_item() {
+  local dir=$1 item=$2 file follow
+  file="$dir/$item.md"
+  follow="$dir/$item/follow-ups.md"
+  [[ -f $file ]] || { echo "no item $file" >&2; exit 1; }
+  if [[ -f $follow ]] && (($(count_lines "$follow"))); then
+    echo "$item has $(count_lines "$follow") follow-ups left: triage them first" >&2
+    exit 1
+  fi
+  rm -rf "${dir:?}/$item" "$file"
+}
+
 list_items() {
-  local dir=$1 prs file item follow parsed kind b rest pr pr_state state branches next open_branch
+  local dir=$1 prs file item follow age parsed kind b rest pr pr_state state branches next open_branch
   # One call for every PR; the newest PR of a head branch comes first.
   prs=$(gh pr list --state all --limit 1000 --json headRefName,number,state \
     --jq '.[] | "\(.headRefName)\t\(.number)\t\(.state)"' 2>/dev/null || true)
@@ -35,7 +66,7 @@ list_items() {
     item=${file##*/}
     item=${item%.md}
     follow=0
-    [[ -f $dir/$item/follow-ups.md ]] && follow=$(grep -c '^- ' "$dir/$item/follow-ups.md" || true)
+    [[ -f $dir/$item/follow-ups.md ]] && follow=$(count_lines "$dir/$item/follow-ups.md")
     parsed=$(awk '
       /^## / { h = $0; sub(/[ \t]+$/, "", h); next }
       /^- / && (h == "## Steps" || h == "## Next") {
@@ -74,16 +105,28 @@ list_items() {
     if ((${#open_branch[@]})) || [[ -z $branches ]]; then
       open_rows+=("open"$'\t'"$item"$'\t'"${branches:--}"$'\t'"$follow"$'\t'"$next")
     else
-      finished_rows+=("finished"$'\t'"$item"$'\t'"$branches"$'\t'"$follow"$'\t'"-")
+      age=-
+      ((follow)) && age=$(age_days "$dir/$item/follow-ups.md")
+      finished_rows+=("finished"$'\t'"$item"$'\t'"$branches"$'\t'"$follow"$'\t'"$age")
     fi
   done
-  printf '%s\n' ${open_rows[@]+"${open_rows[@]}"} ${finished_rows[@]+"${finished_rows[@]}"}
+  local rows=(${open_rows[@]+"${open_rows[@]}"} ${finished_rows[@]+"${finished_rows[@]}"})
+  ((${#rows[@]})) && printf '%s\n' "${rows[@]}"
+  return 0
 }
 
 if [[ ${1:-} == list ]]; then
   common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 1
   [[ -d $common/claude/work ]] || exit 0
   list_items "$common/claude/work"
+  exit 0
+fi
+
+if [[ ${1:-} == close ]]; then
+  # The name reaches rm -rf: no slashes, no leading dot.
+  [[ ${2:-} =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "usage: work-item close <ITEM>" >&2; exit 1; }
+  common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 1
+  close_item "$common/claude/work" "$2"
   exit 0
 fi
 

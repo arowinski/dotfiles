@@ -1,10 +1,14 @@
 # Work: list
 
-Run `work-item list`. Each line is tab-separated: status (`open` or `finished`), item, its Steps branches with PR number and state (`open`, `merged`, `gone`), the count of lines in `<ITEM>/follow-ups.md`, and the first Next line of an open branch. Show it as a table in that order:
+Run `work-item list`. Each line is tab-separated: status (`open` or `finished`), item, its Steps branches with PR number and state (`open`, `merged`, `gone`), the count of lines in `<ITEM>/follow-ups.md`, and the first Next line of an open branch (for a finished item, the follow-ups' age in days). Show it as a table in that order:
 
-| Item | Branches | Next | Follow-ups |
+| Item | Branches | Next / age | Follow-ups |
 |---|---|---|---|
 
-A `finished` item has no open branch. Name the finished items and stop for the user's pick of which to close. Closing one runs its follow-ups first, one at a time: show the line with your call (fix now, a ticket, or drop as no longer true) and its reason, and act on the user's answer. Once none are left, offer to remove the item's file with its `<ITEM>/` folder; delete only on a yes.
+A `finished` item has no open branch. An item keeps its follow-ups until they are triaged, so it stays as long as any are left: the item is their context. Name the finished items with no follow-ups and stop for the user's pick of which to close; closing one is `work-item close <ITEM>`, which deletes the item with its `<ITEM>/` folder and refuses while follow-ups are left.
 
-Stop after the table and the finished items. Reading one of the listed items is the read mode, on request.
+Stop after the table and the closable items. Reading one of the listed items is the read mode, on request.
+
+## Triage
+
+Only on request ("triage the follow-ups", or an item by name): take the named one, else the finished item with the oldest follow-ups. Read the item first, then one line at a time, show it with your call (fix now, a ticket, or drop as no longer true), its reason and the evidence you checked, and act on the user's answer: a line acted on is deleted from the file. A finished item whose follow-ups are all gone is closed with `work-item close`.
