@@ -1,0 +1,90 @@
+#!/bin/zsh
+# Read-only list of open PRs that need you, across one GitHub org.
+# Usage: gh-prs [org]   (default org: globalapptesting)
+#   ==MINE==       your PRs with open threads (unresolved, not outdated), changes requested,
+#                  or review bodies / top-level comments from people since the head commit
+#   ==REQUESTED==  review requested of you, no review from you yet
+#   ==REREVIEW==   PRs that re-request you after your review, or whose head moved since your
+#                  last review when that review wasn't an approval
+# Rows: <repo>#<n>  <title>  <url>  <reason>. A PR with nothing to act on gets no row.
+
+set -euo pipefail
+
+ORG="${1:-globalapptesting}"
+
+read -r -d '' QUERY <<'GRAPHQL' || true
+query($mine: String!, $requested: String!, $reviewed: String!) {
+  viewer { login }
+  mine: search(query: $mine, type: ISSUE, first: 50) { ...prs }
+  requested: search(query: $requested, type: ISSUE, first: 50) { ...prs }
+  reviewed: search(query: $reviewed, type: ISSUE, first: 50) { ...prs }
+}
+fragment prs on SearchResultItemConnection {
+  pageInfo { hasNextPage }
+  nodes {
+    ... on PullRequest {
+      number title url isDraft reviewDecision headRefOid
+      repository { nameWithOwner }
+      author { __typename login }
+      reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } } } }
+      commits(last: 1) { nodes { commit { committedDate } } }
+      reviews(last: 100) { nodes { author { __typename login } state body submittedAt commit { oid } } }
+      comments(last: 30) { nodes { author { __typename login } createdAt } }
+      reviewThreads(first: 100) {
+        pageInfo { hasNextPage }
+        nodes { isResolved isOutdated comments(last: 1) { nodes { author { login } } } }
+      }
+    }
+  }
+}
+GRAPHQL
+
+BASE="is:pr is:open archived:false org:$ORG"
+
+gh api graphql -f query="$QUERY" \
+  -f mine="$BASE author:@me" \
+  -f requested="$BASE -author:@me user-review-requested:@me" \
+  -f reviewed="$BASE -author:@me reviewed-by:@me" |
+jq -r '
+  .data as $d | $d.viewer.login as $me
+  # Past 50 PRs or 100 threads the lists would silently miss rows.
+  | if any($d.mine, $d.requested, $d.reviewed; .pageInfo.hasNextPage)
+       or any($d.mine.nodes[]; .reviewThreads.pageInfo.hasNextPage)
+    then error("more results than one page; narrow the org or raise first:") else . end
+  | def row(reason): "\(.repository.nameWithOwner)#\(.number)\t\(.title)\t\(.url)\t\(reason)";
+    # Not latestReviews: it left out a COMMENTED review on a PR that re-requested the reviewer.
+    def my_review: [.reviews.nodes[] | select(.author.login == $me and .state != "PENDING")] | last;
+    def requested_me: any(.reviewRequests.nodes[]; .requestedReviewer.login? == $me);
+    def bot: .author.__typename == "Bot";
+
+  "==MINE==",
+  ($d.mine.nodes[]
+    | [.reviewThreads.nodes[] | select((.isResolved or .isOutdated) | not)] as $open
+    | ([$open[] | select(.comments.nodes[0].author.login != $me)] | length) as $theirs
+    | .commits.nodes[0].commit.committedDate as $head
+    | def person: .author.__typename != "Bot" and .author.login != $me;
+      ([.reviews.nodes[] | select(person and .body != "" and .submittedAt > $head)]
+        + [.comments.nodes[] | select(person and .createdAt > $head)] | length) as $new
+    | select(($open | length) > 0 or $new > 0 or .reviewDecision == "CHANGES_REQUESTED")
+    | row([
+        (if ($open | length) > 0 then "open threads: \($open | length), last word not yours: \($theirs)" else empty end),
+        (if $new > 0 then "comments since head commit: \($new)" else empty end),
+        (if .reviewDecision == "CHANGES_REQUESTED" then "changes requested" else empty end),
+        (if .isDraft then "draft" else empty end)
+      ] | join(", "))),
+
+  "==REQUESTED==",
+  ([$d.requested.nodes[] | select(my_review == null)] as $new
+    | ($new[] | select(bot | not) | row(if .isDraft then "draft" else "new" end)),
+      ([$new[] | select(bot)] | length | select(. > 0) | "(+\(.) from bots)")),
+
+  "==REREVIEW==",
+  ($d.reviewed.nodes[]
+    | select(bot | not)
+    | my_review as $r
+    | select($r != null and (requested_me or ($r.state != "APPROVED" and $r.commit.oid != .headRefOid)))
+    | row([
+        (if $r.commit.oid != .headRefOid then "head moved since your \($r.state) \($r.submittedAt[0:10])" else empty end),
+        (if requested_me then "re-requested" else empty end)
+      ] | join(", ")))
+'

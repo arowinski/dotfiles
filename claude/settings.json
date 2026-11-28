@@ -91,6 +91,7 @@
       "Bash(gh run list:*)",
       "Bash(gh run watch:*)",
       "Bash(gh-comments:*)",
+      "Bash(gh-prs:*)",
       "Bash(gh api:*)",
       "Bash(just:*)",
       "Bash(pg_isready:*)",
