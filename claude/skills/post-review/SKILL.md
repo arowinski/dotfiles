@@ -139,6 +139,8 @@ Print the review in chat in this shape, ordered highest-severity first:
 
 **Dropped:** one line per dropped finding, then one per suspicion a `/review` agent raised that no finding carries (unchecked), with the probe that would settle it.
 
+**Recommendation:** one line: whether every comment is worth posting (name the weakest and why it stays), and `approve` or `post` with the reason.
+
 Then stop. The user replies one of:
 
 - `post`: submit as shown
