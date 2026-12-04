@@ -16,7 +16,7 @@ Create Jira tickets via Atlassian MCP.
 
 ## Drafting
 
-The standby writer drafts all ticket text: the summary and description of a new or rewritten ticket, or a comment. Spawn it when the skill starts: a `writer` agent named `writer`, in the background, prompted to read § Writing good tickets in this file (absolute path) and wait for the brief, which you send by `SendMessage` once the facts are in. The brief carries the facts, never prose to polish: why the ticket exists and its driver ticket or PR, the outcome and each acceptance criterion, any risk that clears the Risks bar, deferred scope, and for a bug the repro steps, expected and actual. The writer sees nothing else of this session, so a fact missing from the brief is missing from the ticket; a `[?: ...]` gap goes back to the user before the draft is shown. A redraft goes to the standby writer by `SendMessage` with only the request; a deletion the user names exactly you make yourself. Ticket text the user supplies is used verbatim.
+The standby writer drafts all ticket text: the summary and description of a new or rewritten ticket, or a comment. Spawn it when the skill starts: a `writer` agent named `writer`, in the background, prompted to read § Writing good tickets in this file (absolute path) and wait for the brief, which you send by `SendMessage` once the facts are in. The brief carries the facts, never prose to polish: why the ticket exists and its driver ticket or PR, the outcome and each acceptance criterion, any risk that clears the Risks bar, deferred scope, and for a bug the repro steps, expected and actual. No files, modules, functions or approach unless the user asked for them. The writer sees nothing else of this session, so a fact missing from the brief is missing from the ticket; a `[?: ...]` gap goes back to the user before the draft is shown. A redraft goes to the standby writer by `SendMessage` with only the request; a deletion the user names exactly you make yourself. Ticket text the user supplies is used verbatim. A review of a draft (a fact-checker or any other agent) changes only what it proves wrong; anything it would add is listed under the draft for the user to accept, not merged.
 
 ## Gate
 
@@ -57,14 +57,14 @@ Short imperative, action-verb first. Say what needs to happen, not how important
 
 **`### Context`**: 1-3 prose sentences on why this exists; link the driver ticket/PR.
 
-**`### Acceptance criteria`**: `*` bullets (NOT numbered), terse fragments, backticked identifiers (module/field/flag names). Each bullet is one concrete, testable assertion:
-* `RateLimiter` returns 429 after 5 failed `/api/auth/login` attempts in 15 min
+**`### Acceptance criteria`**: `*` bullets (NOT numbered), terse fragments, backticked only for names a user or caller sees (field, flag, endpoint); never files, modules or functions. Each bullet is one concrete, testable assertion:
+* `/api/auth/login` returns 429 after 5 failed attempts in 15 min
 * blocked users get a clear error with retry time
 * existing sessions unaffected
 
-**`### Risks`**: usually just "None identified". List a risk only if it clears the bar: security exposure, PII/data leakage, compliance, customer-visible effects, irreversible ops, downtime. NOT impl choices, test gaps, refactor scope, or code quality (those go in Context/AC).
+**`### Risks`**: left out unless a risk clears the bar: security exposure, PII/data leakage, compliance, customer-visible effects, irreversible ops, downtime. NOT impl choices, test gaps, refactor scope, or code quality (those go in Context/AC).
 
-**`### Notes`** (optional): deferred scope, or a concrete idea worth keeping. A hedge ("suggested shape, not decided", "decide during implementation") isn't one: leave Notes out.
+**`### Notes`** (optional): deferred scope, a concrete idea worth keeping, or an implementation detail only when it is very relevant. A hedge ("suggested shape, not decided", "decide during implementation") isn't one: leave Notes out.
 
 A ticket states the outcome, not an implementation plan, and never cites unpushed local work. Every line decides something: a supporting figure (a data-dump count) only when it settles a choice, and a customer's name stays when who depends on a behaviour bears on the decision. Reference PRs inline as `#310`, tickets as `ENG-994`; link follow-ups with a Relates issue link. No bold `**callouts**` in ticket bodies. Skip sections that don't apply: a small bug fix uses the Bugs structure below instead.
 
