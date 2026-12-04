@@ -25,6 +25,7 @@ Reject and rewrite if the draft contains:
 - `'s` standing for "has" ("the only place that's always had it" reads as "is"). Spell out `has`; `'s` for "is" stays.
 - An option the user hasn't picked, written as their plan ("I'll store the posts in a table"). The draft speaks for them, so it commits them only to what they decided; offer the rest as a question.
 - In a PR comment or reply: a sentence the PR body, diff or thread already says, or a command, workspace or setup only you have (`ws db reset`).
+- An offer to act on the reader's say-so ("If you still want it gone, say so and I'll cut it", "I'd say yes", "Say which you'd change"). Ask the concrete question the reader decides ("Could we add X after this lands?"); a tacked-on "Worth it?", "WDYT?" or "What do you think?" is the same tell.
 
 ## Permitted human voice
 
