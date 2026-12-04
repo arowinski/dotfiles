@@ -38,7 +38,7 @@ News feed for a senior developer working with AI agents and developer tooling. W
 4. **Read in full.** A summary comes from the source, never from a title or version number. For each remaining candidate:
    - GitHub release: `gh api repos/<owner>/<repo>/releases/tags/<tag> --jq .body`, the whole body. Hex packages publish notes on the GitHub tag `v<version>`.
    - CVE or GHSA: `gh api repos/<owner>/<repo>/security-advisories/<GHSA-id> --jq '"\(.severity)\t\(.summary)"'`, and put the severity in the summary.
-   - Aggregator or elixirstatus story: WebFetch the link. If the fetch fails or comes back truncated, find a mirror or another outlet's coverage and read that before dropping the story. Outlets title a story differently, so search on its one or two most distinctive names (`Torvalds`, `Forgejo`), newest first: `curl -s 'https://hn.algolia.com/api/v1/search_by_date?query=<names>&tags=story'`.
+   - Aggregator or elixirstatus story: read the link with a `web-fetch` agent. If the fetch fails or comes back truncated, find a mirror or another outlet's coverage and read that before dropping the story. Outlets title a story differently, so search on its one or two most distinctive names (`Torvalds`, `Forgejo`), newest first: `curl -s 'https://hn.algolia.com/api/v1/search_by_date?query=<names>&tags=story'`.
 
 5. **Pick.** Apply the tier rules below. Up to 10 items, ordered by tier. On a quiet day the list is shorter: three solid items beat ten padded ones. At equal substance, the higher tier wins.
 
