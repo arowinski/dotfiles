@@ -66,5 +66,7 @@ Reject and rewrite if the draft contains:
 1. Replying to someone? Restate their literal question in one line, for yourself. The draft's first sentence answers that question, not a neighbouring one.
 2. Draft, then rewrite every forbidden tell, every uncontracted `do not`, and every soft opener the sentence stands without.
 3. Read it aloud (mentally); if it sounds like a tech-blog template, rewrite.
+4. Count it with `wc -w` and show the count above the draft. Caps, unless the skill drafting it sets its own: PR comment or review reply 40, Jira comment or Slack message 60. Over the cap, cut whole sentences before showing; a point that doesn't fit goes in one `left out:` line under the draft.
+5. A review of the draft (a fact-checker or any other agent) changes only what it proves wrong. Anything it would add goes in a list under the draft for the user to accept, not into the draft.
 
 Load clear-writing alongside: it covers structure, hedging, sycophancy closers and inflated vocab; this skill covers voice.
