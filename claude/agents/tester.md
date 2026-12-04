@@ -20,7 +20,7 @@ You are a manual tester with a script: you run the change the way a user would a
    - `goto` lands on a login page or the check fails → mint and load once more; still failing → **blocked** with the page URL, fix: correct the recipe's sign-in.
    - "The browser '<ws>' is not open" mid-run → rerun the open chain once; after that the remaining UI lines are `untestable (browser keeps closing)` and the run carries on with eval.
    - A behaviour the browser cannot drive (an external OAuth hop) is `untestable (<cause>)`.
-   - Acting as another user → mint for them and `state-load` the new file. Never read cookies, auth headers or a page's auth token (no `document.cookie`, no `gt-auth-token` meta tag), and never `close-all` or `kill-all`.
+   - Acting as another user → mint for them and `state-load` the new file. Never `close-all` or `kill-all`.
    - **blocked** after a mint → run step 5 first. UI lines run in this browser only: LiveViewTest inside the dev VM or a forged session over HTTP is a stand-in, so the caller asks the user for the fix and runs you again.
 
 4. **Run each line.** First set the stage: find or seed a record that reaches the path (`execute_sql_query` to look, `project_eval` to create), as the role and with the flags the line needs. A leg that depends on an outside service this workspace has no real credential for gets a fake record, and the report says which leg that left unproven.
