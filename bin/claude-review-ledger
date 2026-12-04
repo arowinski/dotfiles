@@ -508,16 +508,23 @@ def pr_for(repo, branch, pr):
 
 
 def third_party_comments(repo, pr, me):
-    """Top-level inline comments by people other than the PR author and the user."""
+    """Top-level inline comments by anyone but the PR author and the user, bots included."""
     author = run_cmd("gh", "pr", "view", str(pr), "--repo", repo, "--json", "author", "--jq", ".author.login")
     out = run_cmd(
         "gh", "api", f"repos/{repo}/pulls/{pr}/comments", "--paginate", "--jq",
-        ".[] | select(.in_reply_to_id == null and .user.type == \"User\")"
+        ".[] | select(.in_reply_to_id == null)"
         " | {path, line: (.line // .original_line), user: .user.login, url: .html_url, body, created_at,"
         " diff_hunk}",
     )
     comments = [json.loads(l) for l in out.splitlines() if l]
     return [c for c in comments if c["user"] not in (author, me)]
+
+
+def headline(body):
+    """A comment's first two lines of prose; bots open with markup and a folded analysis before the title."""
+    text = re.sub(r"<details>.*?</details>|<!--.*?-->", "", body, flags=re.S)
+    lines = [l.strip() for l in re.sub(r"<[^>]+>", "", text).splitlines() if l.strip()]
+    return " · ".join(lines[:2])[:140]
 
 
 def patch_lines(run_id):
@@ -652,7 +659,7 @@ def cmd_misses(args):
                 "outcome": "raised" if kept else "dropped" if hits else "missed",
                 "findings": [{"angle": f["angle"], "section": f["section"], "claim": f["claim"],
                               **({"reason": f["reason"]} if f.get("reason") else {})} for f in (kept or hits)],
-                "body": c["body"].strip().splitlines()[0][:100] if c["body"].strip() else "",
+                "body": headline(c["body"]),
             })
         records += mine
         if args.json:
