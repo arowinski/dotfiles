@@ -310,7 +310,7 @@
     "optimize-skill": "off",
     "claude-api": "off",
     "plugin-authoring": "off",
-    "news": "off",
+    "news": "user-invocable-only",
     "retro": "off"
   },
   "hooks": {
