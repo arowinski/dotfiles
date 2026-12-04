@@ -1,13 +1,12 @@
 export const meta = {
   name: 'review-fanout',
-  description: "/review's fan-out: angle specialists and the tester in parallel, a merge, then verifier, tester recheck and mutation pass",
+  description: "/review's fan-out: angle specialists and the tester in parallel, a merge, then verifier and mutation pass",
   whenToUse: 'Launched by the review skill with the context it built; not for direct use',
   phases: [
     { title: 'Review', detail: 'one specialist or simplifier per firing angle' },
     { title: 'Exercise', detail: 'tester runs the change in the live app' },
     { title: 'Merge', detail: 'dedupe findings across angles' },
     { title: 'Verify', detail: 'verifier pass 1 over every deduped finding no decision settles' },
-    { title: 'Recheck', detail: 'tester rechecks findings that show in the app' },
     { title: 'Mutation', detail: 'fresh verifier, mutation pass over what stayed unsettled' },
   ],
 }
@@ -165,24 +164,6 @@ const EXERCISE = {
     },
   },
 }
-const RECHECK = {
-  type: 'object',
-  required: ['verdicts'],
-  properties: {
-    verdicts: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['id', 'verdict', 'detail'],
-        properties: {
-          id: { type: 'integer' },
-          verdict: { type: 'string', enum: ['confirmed', 'refuted', 'untestable', 'not_in_app'] },
-          detail: { type: 'string' },
-        },
-      },
-    },
-  },
-}
 
 // Read refuses a file over 25K tokens unless allow_large is set, so agents paged through big patches.
 const patchLine = `Patch: ${A.patch}; read it whole in one Read call with allow_large: true.`
@@ -330,30 +311,9 @@ if (A.exercise === false) {
   if (!tester) log('Tester returned nothing')
   if (tester && tester.blocked) log(`Tester blocked: ${tester.blocked}`)
 
-  // The recheck runs before the mutation pass: the mutation pass edits source in the
-  // review tree, and the dev server reloads changed source under the tester.
-  const unsettled = () => findings.filter(f => !f.verdict || f.verdict === 'static' || f.verdict === 'untestable')
-  if (tester && !tester.blocked && unsettled().length) {
-    const recheck = await safe('tester recheck', agent(
-      [
-        `Repo: ${A.tree}. Recheck pass: your exercise run returned the lines below. For each finding, if its claim shows in the app (a page, a count, a refresh), run it and return confirmed or refuted with the observation, citing your earlier line when it already showed it; untestable with the error when it fails three times; not_in_app when the claim has no visible effect.`,
-        'Your earlier lines (JSON):',
-        JSON.stringify(tester.lines),
-        'Findings (JSON):',
-        JSON.stringify(unsettled().map(brief)),
-      ].join('\n\n'),
-      { agentType: 'tester', schema: RECHECK, label: 'tester recheck', phase: 'Recheck' }
-    ))
-    for (const v of ((recheck && recheck.verdicts) || [])) {
-      const f = byId.get(v.id)
-      if (f) stage(f, 'tester', v.verdict)
-      if (f && (v.verdict === 'confirmed' || v.verdict === 'refuted')) {
-        Object.assign(f, { verdict: v.verdict, cause: undefined, command: 'tester recheck', output: v.detail, settled_by: 'tester' })
-      }
-    }
-  }
-
-  const left = unsettled()
+  // The mutation pass waits for the tester: it edits source in the review tree, and the
+  // dev server reloads changed source under the tester.
+  const left = findings.filter(f => !f.verdict || f.verdict === 'static' || f.verdict === 'untestable')
   if (left.length) {
     const mutation = await safe('mutation pass', agent(
       [

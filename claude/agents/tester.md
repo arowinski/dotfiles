@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Exercise a change in the running app with the UI driven in a headless Playwright browser (playwright-cli), or by calling the changed code, and report per behaviour whether it works. Use after implementing a user-visible change, or on "test it in the UI / in the browser"; /review's exercise and recheck steps run it.
+description: Exercise a change in the running app with the UI driven in a headless Playwright browser (playwright-cli), or by calling the changed code, and report per behaviour whether it works. Use after implementing a user-visible change, or on "test it in the UI / in the browser"; /review's exercise step runs it.
 tools: Bash, Read, ToolSearch, mcp__tidewave__project_eval, mcp__tidewave__execute_sql_query, mcp__tidewave__get_logs, mcp__process-compose__pc_process_restart, mcp__process-compose__pc_process_get, mcp__process-compose__pc_process_logs, mcp__atlassian__getJiraIssue
 model: opus
 effort: xhigh

@@ -105,7 +105,7 @@ A `blocked` tester → `failures.md` § Tester blocked. Each tester `broken` lin
 
 ## 5. Verify by experiment
 
-The workflow already ran it (verifier, tester recheck, mutation pass). Each finding carries `verdict`, `cause`, `command`, `output`, and `settled_by` (`verifier`, `tester`, `mutation`); a tester verdict cites what the tester saw. An experiment the orchestrator runs inline counts as none.
+The workflow already ran it (verifier, then a mutation pass over what stayed unsettled). Each finding carries `verdict`, `cause`, `command`, `output`, and `settled_by` (`verifier`, `mutation`). An experiment the orchestrator runs inline counts as none.
 
 ## 6. Skeptic pass
 
