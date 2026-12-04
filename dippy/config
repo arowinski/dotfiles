@@ -88,7 +88,6 @@ allow bundle exec rspec
 allow bundle exec rubocop
 allow bin/rspec
 allow bin/rubocop
-allow bundle exec rails runner
 allow bundle exec rails db:prepare
 allow bundle exec rails db:migrate
 allow RAILS_ENV=test bundle exec rails db:drop
@@ -110,7 +109,6 @@ allow bin/packwerk check
 allow bin/packwerk validate
 allow yarn run
 allow APP_ENV=test NODE_ENV=test yarn run
-allow yarn test
 allow yarn jest
 allow yarn tsc
 allow yarn typecheck
@@ -228,7 +226,6 @@ allow process-compose process logs
 allow docker compose logs
 allow docker logs
 allow ws
-allow ws-popup
 allow git-clean-branches
 allow work-item
 allow mise ls
