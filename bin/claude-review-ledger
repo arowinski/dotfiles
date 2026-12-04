@@ -28,9 +28,11 @@ before add stored it. It also stores the run's review-fanout result in short
 (per finding: severity, confidence, angles, each pass's verdict) and the cost
 of each workflow agent by label (angle, merge, tester, tester recheck,
 verifier, verifier mutation), and refuses rows that leave a workflow finding
-out. --patch keeps a copy of the reviewed patch for misses. backfill stores
-the workflow result and label costs for runs recorded before add did, while
-their transcripts remain.
+out. The workflow's refs name the branch and head the run reviewed, which
+replace the tree's own (a stack's lower branch is often reviewed from the top
+branch's tree). --patch keeps a copy of the reviewed patch for misses.
+backfill stores the workflow result, label costs and refs for runs recorded
+before add did, while their transcripts remain.
 
 misses sorts each comment by what the run saw: `before` (left before any run
 on the branch), `seen` (the commented line is in a kept patch of a run before
@@ -151,7 +153,21 @@ def load():
             for key, value in e.items():
                 if key not in ("run", "at"):
                     runs[e["run"]].setdefault(key, value)
+    for run in runs.values():
+        ref = reviewed(run.get("refs"))
+        if ref:
+            run["branch"], run["head"] = ref[0], ref[1] or run["head"]
     return runs, applied
+
+
+def reviewed(refs):
+    """The branch and short head a review-fanout `refs` names (`<branch> <base>..<head>`), or None.
+    The tree's branch can differ: a stack's lower branch is reviewed from the top branch's tree.
+    A working-tree tip has no sha, so the head stays the tree's."""
+    m = re.match(r"(\S+) \S+?\.\.(\S+)", refs or "")
+    if not m:
+        return None
+    return m.group(1), m.group(2)[:10] if re.fullmatch(r"[0-9a-f]{7,40}", m.group(2)) else None
 
 
 def in_window(run, since, until=None):
@@ -305,6 +321,7 @@ def cmd_add(args):
         if found:
             entry["workflow"], entry["labels"] = workflow_record(*found)
             check_ids(rows, entry["workflow"])
+            entry["refs"] = (found[1].get("args") or {}).get("refs")
     if args.patch:
         PATCHES.mkdir(exist_ok=True)
         shutil.copyfile(args.patch, PATCHES / f"{run}.patch")
@@ -351,15 +368,17 @@ def cmd_backfill(args):
     filled = 0
     for run_id, session in sorted(sessions.items()):
         run = runs[run_id]
-        if "workflow" in run:
+        if "workflow" in run and "refs" in run:
             continue
         at = datetime.fromisoformat(run["at"])
         found = fanout_run(session, previous_run(at, session_ats[session]), at)
         if not found:
             continue
-        workflow, labels = workflow_record(*found)
-        append({"run": run_id, "at": datetime.now().isoformat(timespec="seconds"),
-                "workflow": workflow, "labels": labels})
+        entry = {"run": run_id, "at": datetime.now().isoformat(timespec="seconds"),
+                 "refs": (found[1].get("args") or {}).get("refs")}
+        if "workflow" not in run:
+            entry["workflow"], entry["labels"] = workflow_record(*found)
+        append(entry)
         filled += 1
     print(f"backfilled {filled} of {len(runs)} runs; the rest predate the workflow or lost their transcripts")
 
