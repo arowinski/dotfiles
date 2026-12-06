@@ -6,6 +6,14 @@
       "WebFetch(domain:hn.algolia.com)",
       "WebFetch(domain:lobste.rs)",
       "WebFetch(domain:news.ycombinator.com)"
+    ],
+    "deny": [
+      "Agent(tester)",
+      "Agent(review-specialist)",
+      "Agent(ci-monitor)",
+      "Agent(simplifier)",
+      "Agent(doc-writer)",
+      "Agent(verifier)"
     ]
   },
   "claudeMdExcludes": ["/Users/adam/Dev/dotfiles/claude/CLAUDE.md"],
@@ -27,6 +35,7 @@
   "deniedMcpServers": [
     { "serverName": "atlassian" },
     { "serverName": "sentry" },
-    { "serverName": "grafana" }
+    { "serverName": "grafana" },
+    { "serverName": "context7" }
   ]
 }
