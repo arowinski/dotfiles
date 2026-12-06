@@ -33,6 +33,7 @@ A memory, ticket, or spike that contradicts a decision the user stated is stale:
 `git switch` for branches; the local branch carries the PR's remote branch name.
 Push with one plain `git push --force-with-lease origin <branch>` after checking the ref moved. "push N when done" binds stack level N: push it the moment it's amended and tested. A repeated "push" pushes now, checks still running or not. A stack level carries only what the finished feature ships, no interim scaffolding.
 Branch cleanup (merged, gone, not mine): `git-clean-branches`.
+Shell commands run bare from the project root; `cd` only when the command needs another directory.
 Repo files change through Edit or Write, multi-line replacements included; the auto-mode sed/heredoc/script route is for scratch files.
 
 ### Output
