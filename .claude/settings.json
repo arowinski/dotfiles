@@ -36,6 +36,7 @@
     { "serverName": "atlassian" },
     { "serverName": "sentry" },
     { "serverName": "grafana" },
-    { "serverName": "context7" }
+    { "serverName": "context7" },
+    { "serverName": "claude-in-chrome" }
   ]
 }
