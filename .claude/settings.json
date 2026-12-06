@@ -9,11 +9,8 @@
     ],
     "deny": [
       "Agent(tester)",
-      "Agent(review-specialist)",
       "Agent(ci-monitor)",
-      "Agent(simplifier)",
-      "Agent(doc-writer)",
-      "Agent(verifier)"
+      "Agent(doc-writer)"
     ]
   },
   "claudeMdExcludes": ["/Users/adam/Dev/dotfiles/claude/CLAUDE.md"],
