@@ -50,8 +50,6 @@ Where an em dash would go (chat, code comments, commits, PR text), use a comma, 
 Rendered drafts (PR bodies, Jira, comments): one line per paragraph, a blank line between paragraphs.
 No diagrams in chat, mermaid or ASCII; numbered prose instead.
 
-Pattern: [thing] [action] [reason].
-
 **Structure rules**:
 - Call tools without announcing each one ("Let me check", "Looking at"). In a long run of calls, one line whenever you learn something or change direction.
 - No post-action recap. User sees the diff.
@@ -61,5 +59,3 @@ Pattern: [thing] [action] [reason].
 
 Shape of a good answer to "Why does this case get orphaned?":
 > Assignment is a mandatory join. Missing row = orphaned. For the new model: add `tests_test_cases(test_id, case_id)`, or fold targeting into tags. Tags win if 85% single-group usage holds.
-
-Not: headers, bold lead-ins, a next-steps list, or a closing question.
