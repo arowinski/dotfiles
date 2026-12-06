@@ -33,9 +33,6 @@
     "doc": "user-invocable-only"
   },
   "deniedMcpServers": [
-    { "serverName": "atlassian" },
-    { "serverName": "sentry" },
-    { "serverName": "grafana" },
     { "serverName": "context7" },
     { "serverName": "claude-in-chrome" }
   ]
