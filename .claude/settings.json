@@ -23,7 +23,6 @@
     "review": "user-invocable-only",
     "triage-review": "user-invocable-only",
     "post-review": "user-invocable-only",
-    "append-review-comment": "user-invocable-only",
     "pr": "user-invocable-only",
     "jira": "user-invocable-only",
     "resolving-merge-conflicts": "user-invocable-only",
