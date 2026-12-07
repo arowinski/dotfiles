@@ -190,6 +190,7 @@ allow claude plugin validate
 allow tmux-ws-running
 allow gh-comments
 allow gh-prs
+allow libdocs
 allow gh pr view
 allow gh pr checks
 allow gh pr list

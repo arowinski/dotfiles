@@ -179,7 +179,7 @@
       "Bash(rtk gh api:*)",
       "Skill(*)",
       "Workflow(review-fanout)",
-      "mcp__context7__*",
+      "Bash(libdocs:*)",
       "mcp__tidewave__*",
       "mcp__tidewave-web__*",
       "mcp__sentry__*",

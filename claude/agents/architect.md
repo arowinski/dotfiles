@@ -1,7 +1,7 @@
 ---
 name: architect
 description: Research and recommend approaches for complex features. Use when the HOW is unclear, not for detailed implementation planning.
-tools: Bash, Read, ToolSearch, SendMessage, WebFetch, WebSearch, mcp__tidewave__execute_sql_query, mcp__tidewave__project_eval, mcp__tidewave__get_docs, mcp__context7__resolve-library-id, mcp__context7__query-docs
+tools: Bash, Read, ToolSearch, SendMessage, WebFetch, WebSearch, mcp__tidewave__execute_sql_query, mcp__tidewave__project_eval, mcp__tidewave__get_docs
 model: opus
 effort: xhigh
 color: orange
@@ -27,8 +27,8 @@ Prefer introspection over guessing. Find and document:
 - **Dependencies:** what touches the related schemas, contexts, models, or APIs. `rg "UserNotification"`
 - **Architecture:** context and module boundaries, Packwerk `package.yml`, umbrella apps
 - **Tech debt:** TODOs, deprecated patterns, bottlenecks in the area
-- **Live state:** in Phoenix projects use Tidewave (`mcp__tidewave__*`) for Ecto schemas, source location, package docs, and runtime behaviour; query the database through it when the task changes data
-- **Library docs:** context7 for current API docs when designing with a library
+- **Live state:** in Phoenix projects use Tidewave: `get_docs` for package docs, `project_eval` for Ecto schemas, source location and runtime behaviour, `execute_sql_query` to query the database when the task changes data
+- **Library docs:** when designing with a library the project cannot serve docs for itself, `libdocs` (`libdocs --help`), with the lockfile's version when the library is pinned
 
 State findings as facts with paths: "3 implementations in app/services/*_creator.rb follow the Operation pattern", "notifications go through Sidekiq, 5min retry, ~1000/hour".
 

@@ -1,0 +1,84 @@
+#!/bin/zsh
+# Current library docs from Context7's HTTP API (the same data its MCP server returns).
+# Usage:
+#   libdocs find <library> [question]          candidate libraries, best match first:
+#                                              <id>  <title>  <snippets>  <versions>  <description>
+#   libdocs docs <id> <question> [version]     doc snippets for the question, as text;
+#                                              <id> is a find id like /phoenixframework/phoenix
+# Take the first find id. Snippets off target: sharpen the question, then try the next id.
+# Output is capped at 16 KB; a cut is marked on the last line. Ask a narrower question for more.
+# The question goes to context7.com: keep names, tickets and project details out of it.
+# A version Context7 has not indexed is answered from the current docs, with a warning on stderr.
+# Exit: 0 ok, 2 usage, 3 key rejected, 4 not found or moved, 5 quota used up,
+#       6 timeout or network, 7 not ready (retry later), 1 anything else. Errors go to stderr.
+# Key: $CONTEXT7_API_KEY; unset, the request goes keyless at a lower rate limit.
+
+set -uo pipefail
+
+SELF=$0
+API=https://context7.com/api/v2
+CAP=16384
+
+usage() { sed -n '2,15s/^# \{0,1\}//p' "$SELF"; }
+
+# field <name> <json> : that field of an error body, empty when the body is not JSON
+field() { print -r -- "$2" | jq -r --arg f "$1" '.[$f] // .error // empty' 2>/dev/null; }
+
+# request <path> <name=value>... : body on stdout, exit code per the header above
+request() {
+  local endpoint=$1; shift
+  local -a args=(--silent --show-error --get --max-time 30 --write-out '\n%{http_code}')
+  local pair; for pair in "$@"; do args+=(--data-urlencode "$pair"); done
+
+  local config=""
+  if [[ -n "${CONTEXT7_API_KEY:-}" ]]; then
+    config="header = \"Authorization: Bearer $CONTEXT7_API_KEY\""
+  else
+    print -u2 "libdocs: CONTEXT7_API_KEY is unset, asking without a key"
+  fi
+
+  # The key travels on stdin so it never shows in the process list.
+  local out
+  out=$(print -r -- "$config" | curl --config - "${args[@]}" "$API/$endpoint") || {
+    print -u2 "libdocs: request failed (timeout or network)"; return 6
+  }
+
+  local code=${out##*$'\n'} body=${out%$'\n'*}
+  case $code in
+    200) print -r -- "$body" ;;
+    202|5??) print -u2 "libdocs: not ready ($code), retry later: $(field message "$body")"; return 7 ;;
+    301) print -u2 "libdocs: moved, use id $(field redirectUrl "$body")"; return 4 ;;
+    401|403) print -u2 "libdocs: key rejected ($code)"; return 3 ;;
+    404) print -u2 "libdocs: not found: $(field message "$body")"; return 4 ;;
+    429) print -u2 "libdocs: quota used up, do not retry for this question"; return 5 ;;
+    *) print -u2 "libdocs: HTTP $code: ${body[1,300]}"; return 1 ;;
+  esac
+}
+
+case ${1:-} in
+  find)
+    [[ $# -ge 2 && $# -le 3 ]] || { usage >&2; exit 2; }
+    body=$(request libs/search "libraryName=$2" "query=${3:-$2}") || exit $?
+    print -r -- "$body" | jq -r '
+      if (.results | length) == 0 then "libdocs: no match\n" | halt_error(4) else
+      .results[] | [.id, .title, "\(.totalSnippets // 0) snippets",
+                    ((.versions // []) | join(",") | if . == "" then "-" else . end),
+                    ((.description // "") | gsub("\\s+"; " ") | .[0:160])] | join("  ") end'
+    ;;
+  docs)
+    [[ $# -ge 3 && $# -le 4 && $2 == /* ]] || { usage >&2; exit 2; }
+    params=("libraryId=$2" "query=$3" "type=txt")
+    [[ -n "${4:-}" ]] && params+=("version=$4")
+    body=$(request context "${params[@]}") || exit $?
+    [[ $body == "Version note:"* ]] &&
+      print -u2 "libdocs: version ${4:-} is not indexed; these are the CURRENT docs, not that version"
+    if (( ${#body} > CAP )); then
+      print -r -- "${body[1,CAP]}"
+      print -r -- "[libdocs: cut at 16 KB of ${#body} chars; ask a narrower question]"
+    else
+      print -r -- "$body"
+    fi
+    ;;
+  -h|--help|help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac
