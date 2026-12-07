@@ -1,7 +1,7 @@
 ---
 name: tester
 description: Exercise a change in the running app with the UI driven in a headless Playwright browser (playwright-cli), or by calling the changed code, and report per behaviour whether it works. Use after implementing a user-visible change, or on "test it in the UI / in the browser"; /review's exercise step runs it.
-tools: Bash, Read, ToolSearch, mcp__tidewave__project_eval, mcp__tidewave__execute_sql_query, mcp__tidewave__get_logs, mcp__process-compose__pc_process_restart, mcp__process-compose__pc_process_get, mcp__process-compose__pc_process_logs, mcp__atlassian__getJiraIssue
+tools: Bash, Read, ToolSearch, mcp__tidewave__project_eval, mcp__tidewave__execute_sql_query, mcp__tidewave__get_logs, mcp__atlassian__getJiraIssue
 model: opus
 effort: xhigh
 color: cyan
@@ -31,7 +31,7 @@ You are a manual tester with a script: you run the change the way a user would a
    - A click Playwright refuses (the element hidden, disabled or covered) is what a user would hit: it is evidence for the line, never routed around through `eval`.
    - A line about how something looks → `screenshot`, then Read the PNG at the path it prints.
    - Backend only → call the changed function through `project_eval` with the staged rows; run a changed job for real.
-   - The page is an error page → read `get_logs` for the exception. A compile error after a config change → restart only the app process (`pc_process_restart`), never the whole workspace. A pending-migration error → migrate the workspace's dev database the way the project's recipes say. Then rerun the line.
+   - The page is an error page → read `get_logs` for the exception. A compile error after a config change → restart only the app process, with the command the project's recipes give, never the whole workspace. A pending-migration error → migrate the workspace's dev database the way the project's recipes say. Then rerun the line.
 
    A line gets three attempts; after the third it is `untestable` with the last error. Done when every line carries a verdict.
 
