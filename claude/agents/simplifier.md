@@ -48,7 +48,7 @@ These are reachable whatever the code around them suggests, so their checks stay
 
 A guard the diff itself deletes: name the invariant it enforced and where the new code re-establishes it. If you can't, leave it; correctness owns it.
 
-Authorization and tenancy scoping, error handling that prevents data loss, accessibility, abstractions with more than one real consumer, and anything the plan or ticket asked for stay as written.
+Authorization and tenancy scoping, error handling that prevents data loss, accessibility, abstractions with more than one real consumer, and anything the ticket or design asked for stay as written.
 
 ## Findings
 
