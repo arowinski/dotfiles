@@ -34,6 +34,8 @@ A memory, ticket, or spike that contradicts a decision the user stated is stale:
 Push with one plain `git push --force-with-lease origin <branch>`. "push N when done" binds stack level N: push it the moment it's amended and tested. A repeated "push" pushes now, checks still running or not. A stack level carries only what the finished feature ships, no interim scaffolding.
 Branch cleanup (merged, gone, not mine): `git-clean-branches`.
 Current library docs the project can't serve itself: `libdocs --help`.
+Helper tools from past sessions live in `~/.local/share/claude-tools/bin/`: `ls` it before writing a helper script, and run a likely match with `--help`.
+A helper you expect to run again in another session: propose saving it there with a `--help`, read-only unless asked, and build it on the user's go.
 Run shell commands from the project root with no `cd` prefix; `cd` only when the shell is elsewhere or the command needs another directory.
 Repo files change through Edit or Write, multi-line replacements included.
 

@@ -548,7 +548,6 @@
     "cc-plugin-telemetry@builtin": false,
     "elixir-lsp@skills-dir": false
   },
-  "extraKnownMarketplaces": {},
   "sandbox": {
     "enabled": false
   },
