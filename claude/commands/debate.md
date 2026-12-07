@@ -12,6 +12,7 @@ Extract the question in one line: what is being decided. A preference between fa
 
 ## Rules
 
+- Before spawning, collect the facts the question turns on (data volumes and shape from the DB or Metabase, legacy precedent) into a facts file in research_notes, and give every teammate its path.
 - Spawn each teammate as a named Agent and run the rounds through SendMessage. NEVER simulate the debate.
 - Do NOT use tmux for agent management.
 - Teammates are general-purpose and read-only — no file edits.
@@ -38,7 +39,7 @@ Synthesize a recommendation:
 
 **Disagreements** — what they couldn't resolve
 
-**Recommendation** — your synthesis
+**Recommendation** — your judgement of the deciding arguments against the facts file, not a count of who holds them; strike an argument that applies equally to every position
 
 **Open Questions** — anything needing user input
 
