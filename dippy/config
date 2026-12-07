@@ -218,7 +218,9 @@ allow gh api graphql -f query=?query*
 allow gh api graphql -f query={*
 allow gh api graphql -f query=?{*
 ask gh api graphql *--input* "Confirm: gh api mutating request (body from file) — verify endpoint and payload"
-allow gh run
+allow gh run view
+allow gh run list
+allow gh run watch
 allow gh search
 allow ensure-docker
 allow process-compose process list
