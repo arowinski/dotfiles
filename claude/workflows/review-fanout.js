@@ -19,7 +19,7 @@ export const meta = {
 //   rules: paths (strings) of the rules files whose paths: glob matches a changed file;
 //   settled: decisions already made, as [{topic, quote, by}], or [];
 //   angles: the firing angles, docs excluded; exercise: false skips tester and verifier,
-//   with skip_reason.
+//   with skip_reason; tester: false skips the tester alone.
 const A = args || {}
 if (!A.tree || !A.patch || !Array.isArray(A.angles)) {
   throw new Error('review-fanout needs args.tree, args.patch and args.angles')
@@ -36,16 +36,16 @@ const ANGLES = {
     agentType: 'review-specialist',
     model: 'sonnet',
     docs: 'counts',
-    scope: 'Conformance: full diff plus the doc list with word counts; reads every doc on the list; checks the changeset against stated rules and nothing else. Quote the rule verbatim with its source path beside the offending code. Before claiming something is missing from a config file, read that file. Apply a rule only where it governs: a rule about how the agent issues commands does not govern a committed script; look for existing code that contradicts the reading before flagging; when scope is uncertain, say so and lower the severity.',
+    scope: 'Conformance: full diff plus the doc list with word counts; reads every doc on the list; checks the changeset against stated rules and nothing else. Quote the rule verbatim with its source path beside the offending code. Before claiming something is missing from a config file, read that file. Apply a rule only where it governs: a rule about how the agent issues commands does not govern a committed script; look for existing code that contradicts the reading before flagging; when scope is uncertain, say so and lower the severity. For each doc on the list with a `Reviewer checklist` section, check every item against each changed file it governs, and list every item in coverage as hit or clear.',
   },
   discovery: {
     agentType: 'review-specialist',
     docs: 'paths',
-    scope: 'Discovery: the doc list as paths, reading what it needs. Its job is what no rule names: a change satisfying one layer of a multi-layer convention but not the others; a new file diverging from the established pattern for its file type (audit siblings to prove the pattern); a rule that plainly does not apply despite matching keywords (say so, cite the precedent); claims checked against the world (does the cited path exist, does the command resolve); anything the docs never anticipated, including a malformed diff.',
+    scope: 'Discovery: the doc list as paths, reading what it needs. Its job is what no rule names: a change satisfying one layer of a multi-layer convention but not the others; a new file diverging from the established pattern for its file type (audit siblings to prove the pattern); a rule that plainly does not apply despite matching keywords (say so, cite the precedent); claims checked against the world (does the cited path exist, does the command resolve); anything the docs never anticipated, including a malformed diff. For every route, field, column or param the diff removes or moves, find its consumers (mail links, other apps, sign-in return paths, query params senders add, client bundles already open in browsers); one left pointing at nothing is a finding.',
   },
   security: {
     agentType: 'review-specialist',
-    scope: 'Security: auth, input validation, secrets, injection, authz, SSRF, deserialization, crypto, race conditions on security-relevant paths, personal data (emails, phone numbers, text users wrote) reaching logs, job args, error reporters such as Sentry, or chat such as Slack. Reasoning must describe a concrete attack: input source -> vulnerable sink -> impact; for personal data, the field -> the sink -> who can read it there. Non-scope: style, naming, architecture.',
+    scope: 'Security: auth, input validation, secrets, injection, authz, SSRF, deserialization, crypto, race conditions on security-relevant paths, personal data (emails, phone numbers, text users wrote) reaching logs, job args, error reporters such as Sentry, or chat such as Slack. Reasoning must describe a concrete attack: input source -> vulnerable sink -> impact; for personal data, the field -> the sink -> who can read it there. An action that revokes access (password reset, email change, archive, sign-out, marking unavailable) also invalidates outstanding tokens and links and ends live sessions and sockets; one it leaves working is a finding. Non-scope: style, naming, architecture.',
   },
   architecture: {
     agentType: 'review-specialist',
@@ -53,7 +53,7 @@ const ANGLES = {
   },
   correctness: {
     agentType: 'review-specialist',
-    scope: "Correctness: edge cases, off-by-one, error handling, nil/empty handling, test gaps, local naming (variables, private functions, locals). Two audits on top: for every line the diff deletes or replaces, name the invariant it enforced and find where the new code re-establishes it (a removed guard, a dropped error path, a narrowed validation, a deleted test is a finding when nothing does); for every changed function, take its callers from the Callers file (`rg -n` when there is none, or for what its header says it cannot see) and check the change against each call site (new precondition, changed return shape, new exception, ordering dependency) and its callees for a parallel change in the same diff. For every changed public function, find its test: a new branch with none, or a vacuous test, is a finding. A test is vacuous when it would still pass with the change reverted: it only checks \"doesn't raise\", supplies the value the code should produce, or refutes with no positive twin. An external call inside a transaction (another service's API, an email, an enqueue outside the database) is a finding when a failure after it rolls back the local rows but not the call's effect, or the call's failure aborts local work it doesn't belong to: name the state the two sides disagree on. Efficiency weighs the same call's cost. Non-scope: security, architecture, acceptance criteria.",
+    scope: "Correctness: edge cases, off-by-one, error handling, nil/empty handling, test gaps, local naming (variables, private functions, locals). Two audits on top: for every line the diff deletes or replaces, name the invariant it enforced and find where the new code re-establishes it (a removed guard, a dropped error path, a narrowed validation, a deleted test is a finding when nothing does); for every changed function, take its callers from the Callers file (`rg -n` when there is none, or for what its header says it cannot see) and check the change against each call site (new precondition, changed return shape, new exception, ordering dependency) and its callees for a parallel change in the same diff. For every changed public function, find its test: a new branch with none, or a vacuous test, is a finding. A test is vacuous when it would still pass with the change reverted: it only checks \"doesn't raise\", supplies the value the code should produce, or refutes with no positive twin. An external call inside a transaction (another service's API, an email, an enqueue outside the database) is a finding when a failure after it rolls back the local rows but not the call's effect, or the call's failure aborts local work it doesn't belong to: name the state the two sides disagree on. Every write built from state loaded earlier (mount, reconnect, autosave, a second click) is checked against what another writer or a reconnect changes in between: an unchecked overwrite, or a write to a parent since archived or deleted, is a finding: name both writers. When the diff takes over what an existing implementation did (another app, endpoint or module), list the old one's writes, side effects, validations and query filters; each the new code drops without the PR saying so is a finding. Efficiency weighs the same call's cost. Non-scope: security, architecture, acceptance criteria.",
   },
   acceptance: {
     agentType: 'review-specialist',
@@ -194,7 +194,7 @@ function specialistPrompt(angle) {
   const a = ANGLES[angle]
   const parts = [where, `Angle: ${angle}. Answer independently. Do not coordinate.`]
   if (a.agentType === 'review-specialist') {
-    parts.push('Scope strictly to lines the diff adds or changes. Your whole scope:\n' + a.scope)
+    parts.push('Anchor each finding on a line the diff adds or changes; to judge it, read callers, writers and consumers anywhere in the repo, other packages included. Your whole scope:\n' + a.scope)
     if (a.docs) parts.push(docList(a.docs))
   }
   parts.push(
@@ -224,7 +224,7 @@ const angles = A.angles.filter(x => ANGLES[x])
 
 // The tester builds its behaviour list from the diff, PR, ticket, design and work item,
 // never from findings, so it starts with the specialists instead of after them.
-const exercise = A.exercise === false
+const exercise = A.exercise === false || A.tester === false
   ? Promise.resolve(null)
   : safe('tester', agent(
     [
