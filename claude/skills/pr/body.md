@@ -12,10 +12,12 @@ Banned:
 - "Also updates tests/formatting": never mention tests unless they're the main change
 - Meta-headers that address the reviewer ("Worth a reviewer's eye", "Note for reviewers", "Please pay attention to"). State the decision directly. The reading guide is the one exception, written as a plain fact, never as a heading aimed at the reviewer.
 - A leading H1 (`# Title`) that repeats the PR title: GitHub renders the title already; open with the first real section
-- "Part N / roadmap" sequencing ("Part 2 adds X, Part 3 wires it in") and "Stacked on #N" / base-branch plumbing: name the concrete consumer instead ("the importer will map them to…"); stacking goes in `--base`, not the body
+- "Part N / roadmap" sequencing ("Part 2 adds X, Part 3 wires it in") and "Stacked on #N" / base-branch plumbing: name the concrete consumer instead, once its PR is open ("the importer will map them to…"); stacking goes in `--base`, not the body
 - Private/local/spike branch names reviewers can't see: describe the design without anchoring it to the branch
 - Pre-defence against review comments nobody made, and notes on where the diff departs from the user's own ticket (they update the ticket)
 - Justifying an established feature (a legacy port, a roadmap item): reviewers know the product; cite a precedent PR instead
+- `cc @person` and heads-up mentions, unless the user asks for one
+- Work with no PR yet: a later stack level, a planned consumer, "none yet" under related PRs
 
 Example:
 - Not: "This PR adds FooWorker, updates the schema, refactors bar.ex, and adds tests."

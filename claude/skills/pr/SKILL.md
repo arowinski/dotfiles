@@ -18,7 +18,7 @@ allowed-tools: Bash(git fetch:*), Bash(git diff:*), Bash(git log:*), Bash(git br
   the existing body before regenerating: it may hold template sections or reviewer-facing notes a human
   wrote, and those survive unless the user says otherwise.
 
-An explicit PR number or URL in the request overrides this: edit that one.
+An explicit PR number or URL in the request overrides this: run the same `gh pr view` on it and edit that one.
 
 Then spawn the standby writer: a `writer` agent named `writer`, in the background, prompted to read `body.md` in this skill's folder (absolute path) and wait for the brief. It reads while you gather facts; Step 4 sends the brief by `SendMessage`.
 
@@ -45,7 +45,7 @@ Extract the ticket from the branch name; found, fetch Jira for motivation/ration
    - Plain imperative ("Add feature", "Fix bug"), bare: no `feat(x):`, ticket id or stack marker (`[ENG-1150 1/3]`), whatever recent PRs carry
    - No code identifiers: file paths, atoms, module/function names, snake_case, backtick tokens. Paraphrase to prose (`:retry_outbox` → "the outbox retry flag"); code tokens belong in the body where context exists
 
-2. Body: the standby writer drafts it from a brief sent by `SendMessage`. Context unclear? Ask the user first. The brief carries the facts, never prose to polish: the problem and why now, the approach and its tradeoff, any breaking change or migration step, any deliberate non-goal, for a big diff which file holds the real change, the ticket link, the head SHA for any code link, the template's path (Step 3), and in edit mode the current body with the human-written parts to keep. Tell it to follow `body.md`, which it read on standby. The writer sees nothing else of this session, so a fact missing from the brief is missing from the body; it marks a gap `[?: ...]` instead of guessing, and a gap goes back to the user or the diff before Step 5. Then count the body's words (`wc -w`): over 100 with no breaking change or migration step, send the standby writer the count and ask it to cut to `body.md`'s length before Step 5.
+2. Body: the standby writer drafts it from a brief sent by `SendMessage`. Context unclear? Ask the user first. The brief carries the facts, never prose to polish: the problem and why now, the approach and its tradeoff, any breaking change or migration step, any deliberate non-goal, for a big diff which file holds the real change, the ticket link, the head SHA for any code link, the template's path (Step 3), and in edit mode the current body with the human-written parts to keep. Tell it to follow `body.md`, which it read on standby. The writer sees nothing else of this session, so a fact missing from the brief is missing from the body; it marks a gap `[?: ...]` instead of guessing, and a gap goes back to the user or the diff before Step 5. Then count the body's words (`wc -w`): over 100 with no breaking change, migration step or reading guide, send the standby writer the count and ask it to cut to `body.md`'s length before Step 5.
 
 ### Step 5: Interactive confirmation (REQUIRED, DO NOT SKIP)
 
@@ -53,7 +53,7 @@ Extract the ticket from the branch name; found, fetch Jira for motivation/ration
 `gh pr create`: an updated body is a new draft and needs its own confirmation.
 
 1. Display generated title and body, the body's `wc -w` output on the line above it. Over 100
-   with no breaking change or migration step: Step 4's cut was skipped, so make it before
+   with no breaking change, migration step or reading guide: Step 4's cut was skipped, so make it before
    displaying. When editing an existing PR, show the full proposed body (not a description of
    the changes).
 2. Ask in text, one line: "Draft ready. Reply `create` to open it." (create mode) / "Reply `update` to
@@ -70,10 +70,11 @@ Creating:
 1. Push branch with `-u` if not tracking remote.
 2. `gh pr create`:
    - `--title` (generated)
-   - `--body` (generated or template)
+   - `--body-file <file>` (the confirmed body, written to a scratch file)
    - `--base <base>` only if `<base>` differs from the repo default (a stacked PR); omit otherwise so gh defaults correctly
    - `--assignee @me`
    - `--draft`
+3. `--base` was passed: link the new PR through the stack skill in this turn.
 
 Editing: `gh pr edit <number>` with the confirmed values only, using the number captured in Step 0. Pass
 only the fields that changed; a body goes through a scratch file and `--body-file <file>`, never sed or an
