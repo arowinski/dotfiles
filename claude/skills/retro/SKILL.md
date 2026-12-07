@@ -1,4 +1,5 @@
 ---
+name: retro
 description: Retro analyzing Claude Code usage across projects since the last retro
 argument-hint: [today|yesterday|YYYY-MM-DD]
 disable-model-invocation: true

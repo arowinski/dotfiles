@@ -2,7 +2,7 @@ Dotbot links `~/.claude/*`, `~/.bin`, `~/.dippy/config` and the rest into this r
 
 Tests live only in `claude/mods/*/hooks/*.test.ts`, run with `claude plugin test claude/mods/<mod>`; nothing else here has tests or linters.
 
-A change meant to improve Claude's behaviour or token use, with something to measure or watch, gets a line in `~/.claude/retro-pending.md` the day it is made, in the pending-line format of `claude/commands/retro.md`.
+A change meant to improve Claude's behaviour or token use, with something to measure or watch, gets a line in `~/.claude/retro-pending.md` the day it is made, in the pending-line format of `claude/skills/retro/SKILL.md`.
 
 A new `bin/` script that Claude runs through Bash needs a `permissions.allow` entry in `claude/settings.json` and an `allow` in `dippy/config`.
 
