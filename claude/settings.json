@@ -311,6 +311,10 @@
     "optimize-skill": "off",
     "claude-api": "off",
     "plugin-authoring": "off",
+    "computer-use": "off",
+    "claude-approvals": "off",
+    "ship-local": "off",
+    "steward": "off",
     "news": "user-invocable-only",
     "retro": "off"
   },
