@@ -1,7 +1,7 @@
 ---
 name: design
 description: Plan how to build a change before building it: "design/plan/scope this", "how should we approach/tackle X", "which way should we go, A or B?", "what would change if we moved X".
-allowed-tools: Bash(git:*), Bash(mkdir:*), Bash(work-item:*), Read, Agent, Write, Edit, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
+allowed-tools: Bash(git rev-parse:*), Bash(git fetch:*), Bash(git branch:*), Bash(git switch:*), Bash(mkdir:*), Bash(work-item:*), Read, Agent, Write, Edit, mcp__atlassian__getJiraIssue, mcp__atlassian__getAccessibleAtlassianResources
 argument-hint: [Jira URL, description, or empty]
 ---
 
@@ -55,7 +55,7 @@ Design it twice, then once more: the first idea is rarely the best, and one agen
 Each prompt must include:
 
 - Full task description (and Jira details if any: title, description, AC verbatim)
-- **Decisions already made**: every choice the user stated in this conversation, the work item's `## Decisions` and `## Ruled out` (`work-item`), the ticket, or project memory (storage location, module placement, naming, what stays as is). Quote each in one line, a Ruled out entry as the option not to propose. The architect must not propose their opposite; a design that contradicts one is rejected at self-review.
+- **Decisions already made**: every choice the user stated in this conversation, the work item's `## Decisions` and `## Ruled out` (run `work-item` for its path), the ticket, or project memory (storage location, module placement, naming, what stays as is). Quote each in one line, a Ruled out entry as the option not to propose. The architect must not propose their opposite; a design that contradicts one is rejected at self-review.
 - Current branch
 - **Invariants** from step 4, when it ran: "Every kept invariant holds after the change; name where the design re-establishes each."
 - Its constraint, then: "Design under this constraint only; two other designs run in parallel and the comparison happens upstream."
@@ -71,7 +71,7 @@ Contrast the three by **depth** (behaviour a caller gets per unit of interface l
 
 Then scan the chosen design for:
 
-- **Placeholders**: TBD, TODO, XXX, "fill in later", a Files line without MIRROR or VALIDATE
+- **Placeholders**: TBD, TODO, XXX, "fill in later", a Files line without VALIDATE, or without MIRROR where the architect did not say nothing similar exists
 - **Invariant gaps** (reworks only): a kept invariant the design does not re-establish
 - **Contradictions**: sections that say opposite things, or an approach that reverses a decision already made
 - **Vague requirements**: "handle errors appropriately", "as needed"
@@ -81,7 +81,7 @@ Fix these inline before showing the user. Don't punt them downstream.
 
 ### 7. Write the design and the item
 
-`work-item`, then find, create or join the item and add this branch's Steps line as `work-item.md` says; the ticket fetched in step 1 is the one to check. Then edit the item: this branch's Steps line gains `design: <branch>.md`, the two designs not chosen go to Ruled out, and the open questions go to Open questions.
+Run `work-item`, then find, create or join the item and add this branch's Steps line as `work-item.md` says; the ticket fetched in step 1 is the one to check. Then edit the item: this branch's Steps line gains `design: <branch>.md`, the two designs not chosen go to Ruled out, and the open questions go to Open questions.
 
 The design goes to `<ITEM>/<branch>.md` beside the item (`mkdir -p` the folder). It has these sections in this order:
 
