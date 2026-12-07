@@ -29,7 +29,7 @@ Source priority:
 1. If the conversation has prior `/review` output, use those findings as input
 2. Otherwise, gather context: `gh pr view <pr>`, `gh pr diff <pr>`, read changed files, then produce findings
 
-For each finding capture: file path, line number on the PR head ref, category (security / bug / perf / etc., per Step 4) and severity (blocker / major / nit / polish / info), the claim, the suggested change or question.
+For each finding capture: file path, line number on the PR head ref, category (security / bug / perf / etc., per Step 4) and severity (blocker / major / criteria / nit / polish / info), the claim, the suggested change or question. A `/review` Criteria finding posts as a question: the criterion, what the diff does, and its resolution.
 
 `/review` produces structured findings (Claim / Evidence / Reasoning / Fix, plus the verifier verdict). Evidence and Reasoning go into the Step 5 brief as the evidence and the why. Keep each finding's report number and the run id `/review` printed when it recorded the run; Step 9 records against them.
 
