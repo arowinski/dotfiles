@@ -25,7 +25,7 @@ Collect paths and facts, not conclusions. Agents read the files themselves.
 
 ## 3. Spawn
 
-Launch five `subagent_type: general-purpose` agents in a **single message** with `run_in_background: true`, one per lens:
+Launch five `subagent_type: lens` agents in a **single message** with `run_in_background: true`, one per lens:
 
 | lens | looks at |
 |---|---|
@@ -41,8 +41,7 @@ Every prompt carries the same brief plus its lens:
 - pointers: paths, refs, the diff range
 - facts: constraints, decisions already made, what was tried and what happened — events, not verdicts on them
 - its lens, from the table, as the angle to answer from
-- "Answer independently. Do not coordinate. Be specific — cite files and line numbers."
-- "Read only: never edit or run anything that changes the tree."
+- "Answer independently. Do not coordinate."
 - "Run `git` directly. For a different repo use `cd <path> && git <cmd>`."
 
 Leave out your own lean. A prompt that hints at the answer you expect turns five lenses into one.
