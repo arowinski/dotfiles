@@ -6,7 +6,7 @@ allowed-tools: mcp__atlassian__createJiraIssue, mcp__atlassian__editJiraIssue, m
 
 # Jira
 
-Create Jira tickets via Atlassian MCP.
+Create, rewrite and edit Jira tickets via Atlassian MCP.
 
 ## Before creating
 
@@ -16,14 +16,17 @@ Create Jira tickets via Atlassian MCP.
 
 ## Drafting
 
-The standby writer drafts all ticket text: the summary and description of a new or rewritten ticket, or a comment. Spawn it when the skill starts: a `writer` agent named `writer`, in the background, prompted to read § Writing good tickets in this file (absolute path) and wait for the brief, which you send by `SendMessage` once the facts are in. The brief carries the facts, never prose to polish: why the ticket exists and its driver ticket or PR, the outcome and each acceptance criterion, any risk that clears the Risks bar, deferred scope, and for a bug the repro steps, expected and actual. No files, modules, functions or approach unless the user asked for them. The writer sees nothing else of this session, so a fact missing from the brief is missing from the ticket; a `[?: ...]` gap goes back to the user before the draft is shown. A redraft goes to the standby writer by `SendMessage` with only the request; a deletion the user names exactly you make yourself. Ticket text the user supplies is used verbatim. A review of a draft (a fact-checker or any other agent) changes only what it proves wrong; anything it would add is listed under the draft for the user to accept, not merged.
+The standby writer drafts all ticket text: the summary and description of a new or rewritten ticket, or a comment. Spawn it when the skill starts, unless the request has no text to draft (a label, priority, link or status change, or text the user supplied): a `writer` agent named `writer`, in the background, prompted to read § Writing good tickets in this file (absolute path) and wait for the brief, which you send by `SendMessage` once the facts are in. The brief carries the facts, never prose to polish: why the ticket exists and its driver ticket or PR, the outcome and each acceptance criterion, any risk that clears the Risks bar, deferred scope, and for a bug the repro steps, expected and actual. No files, modules, functions or approach unless the user asked for them. The writer sees nothing else of this session, so a fact missing from the brief is missing from the ticket; a `[?: ...]` gap goes back to the user before the draft is shown. A redraft goes to the standby writer by `SendMessage` with only the request; a deletion the user names exactly you make yourself. Count each comment draft's words (`wc -w`) before showing it: a comment over 60 goes once back to the standby writer with its count. Ticket text the user supplies is used verbatim. A review of a draft (a fact-checker or any other agent) changes only what it proves wrong; anything it would add is listed under the draft for the user to accept, not merged.
+
+When drafting a new or rewritten ticket, an open choice of wording, scope or ticket shape with a clear pick is decided in the draft and listed under it, one line each, including any pick that drops something users see. A product or architecture trade-off is asked first. An epic audit keeps its per-decision answers (§ Updating tickets).
 
 ## Gate
 
 - Show the full draft (summary, type, parent, body) and wait for a go before any create or edit; one ticket per go. Comments take an approved draft too.
 - Touch only tickets the user reported or is assigned: never comment on, close, or repurpose anyone else's; link a replacement with Relates.
+- A decision or follow-up from other work goes into an existing ticket only before it is in progress; after that, into a new ticket.
 - Status changes only on request; new tickets stay in Backlog.
-- When the permission hook (not the user) denies the first create or edit, re-send the identical approved payload once; never alter it to get past the hook.
+- When the `claude-gate-rules` hook (not the user) denies the first create or edit, check the approved payload against the rules it quotes. No change needed: re-send the identical payload once. A change the rules demand: show the revised draft and wait for a new go. Never alter a payload only to get past the hook.
 
 ## Creating tickets
 

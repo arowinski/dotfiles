@@ -25,7 +25,7 @@ lead="check the payload against these rules. If the user already approved this p
 case "$tool" in
   mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue)
     key=jira
-    rules=$(sed -n '/^## Writing good tickets/,/^### Bugs/p' "$skills/jira/SKILL.md")
+    rules=$(sed -n '/^## Writing good tickets/,/^## After creating/p' "$skills/jira/SKILL.md" | sed '$d')
     ;;
   Bash)
     cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty')
