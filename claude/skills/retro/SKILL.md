@@ -33,6 +33,8 @@ Don't report stats. Find the 2-3 most notable sessions and explain what happened
 - `interactive.first_call_k_p50`, `subagents.first_call_k`: fixed overhead per session and per agent type (CLAUDE.md, skill and agent listings, `omitClaudeMd`, agent `tools:` lists)
 - `claude-review-ledger runs --since <date>`: per /review run, the main session's calls, cache reads, input growth and minutes, plus tester and second-pass coverage and the run's agent tokens, split by mode (`agents` before the review-fanout workflow, `workflow` after)
 
+**Tools scan** — in the 7-day loop, `ls -t "$(git -C "$(readlink ~/.claude/skills)" rev-parse --path-format=absolute --git-common-dir)"/claude/reports/Claude\ tools\ scan\ *.md | head -1`: when the newest is 30+ days old, or none exists, the scan runs as the retro's last step, after the Log: read [tools-scan.md](tools-scan.md) and follow it.
+
 **Pending fixes** — every line of `retro-pending.md` whose figure this run's data covers gets its figure's two values and a verdict (a count over several `days` is divided by their number before it meets a one-day baseline): moved the right way, flat, or worse. Flat or worse is the finding, and its fix gets reverted unless the retro names a reason to keep it. A line older than 14 days that no figure covered gets a verdict from what the retros since saw, or a reason to wait.
 
 **Queries** — `query_samples` are "why did you X" prompts. Design questions as often as overreach, so read each one and classify it by hand; never report `query_signals` as a count.
