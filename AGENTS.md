@@ -1,16 +1,13 @@
-## Project
-
-Dotbot links `~/.claude/*`, `~/.bin`, `~/.dippy/config` and the rest into this repo (`install.conf.yaml`): edit the repo path, and add a link entry with each new config file. `dotbot/` is a submodule; leave it untouched.
+Dotbot links `~/.claude/*`, `~/.bin`, `~/.dippy/config` and the rest into this repo (`install.conf.yaml`): edit the repo file, and add a link entry for a new config file outside a linked directory.
 
 Tests live only in `claude/mods/*/hooks/*.test.ts`, run with `claude plugin test claude/mods/<mod>`; nothing else here has tests or linters.
 
-Log each change meant to improve Claude's behaviour or token use in `~/.claude/retro-pending.md` the day it lands, as a pending line in `claude/commands/retro.md`'s Log format, so the next `/retro` can judge it.
+A change meant to improve Claude's behaviour or token use, with something to measure or watch, gets a line in `~/.claude/retro-pending.md` the day it is made, in the pending-line format of `claude/commands/retro.md`.
 
-New script in `bin/`: a `permissions.allow` entry in `claude/settings.json` to skip the classifier, plus an `allow` in `dippy/config` for Manual mode.
-Before proposing any keybinding (tmux, nvim, Claude Code, a TUI), read `keyboard/voyager-layout.md`: Voyager on Colemak-DH with home-row mods.
+A new `bin/` script that Claude runs through Bash needs a `permissions.allow` entry in `claude/settings.json` and an `allow` in `dippy/config`.
 
-## Commits
+Before proposing a keybinding, read `keyboard/voyager-layout.md` (Colemak-DH).
 
 Commit prefix names the tool the change serves, as in `git log` (`Claude -` covers `claude/`, `dippy/`, and Claude's `bin/` scripts); a new prefix needs the user's OK. The prefix beats the commit skill's bare-subject rule: a local convention, not a clash to flag.
 
-A change with a pending verdict (an experiment) stays uncommitted: leave it out of commit and push lists. One already committed stays, with no history rewrite to pull it out.
+A change with a line in `~/.claude/retro-pending.md` is an experiment: it stays uncommitted until its verdict, so leave it out of commit and push lists. One already committed stays, with no history rewrite to pull it out.
