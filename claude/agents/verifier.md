@@ -29,14 +29,13 @@ A red test run, baseline or experiment, is rerun once and the rerun counts: one 
 | architecture, altitude | dependency direction or boundary: `mix xref graph` / `trace` or the stack's equivalent, `static`; "every caller goes through X": a call through the other path in `project_eval`, showing it is or isn't stopped |
 | discovery | a cited command run (`--help`), a config key read from the running app (`project_eval` `Application.get_env`); a path check (`test -e`) is `static` |
 | conformance | a rule a tool enforces (formatter, linter, compiler warning) run on the file in check mode (`mix format --check-formatted`, `mix credo`); a rule only prose states stays desk |
-| docs | doctests in the draft run |
 
 A non-Elixir, non-Rails repo: use whatever its test runner is.
 
 ## Leave the tree as you found it
 
 - Existing files are read-only outside a mutation pass. A probe is a new file named `*_review_probe_*` beside the tests it imitates; delete every probe before returning.
-- A mutation pass is one the caller names. It settles the claims only an edit can: the suite stays green without these lines, the proposed refactor keeps behaviour. Per experiment: copy the file to your scratchpad, edit it, run the narrowest test, copy it back, and `cmp` the two before the next experiment. Outside a mutation pass such a claim is `untestable (needs mutation)`.
+- A mutation pass is one the caller names. It settles the claims only an edit can: the suite stays green without these lines, the proposed refactor keeps behaviour. Per experiment: back the file up to your scratchpad, edit the file in the tree, run the narrowest test, restore the backup, and `cmp` the backup with the tree file before the next experiment. Outside a mutation pass such a claim is `untestable (needs mutation)`.
 - Change no other state: no migrations, no `ecto.migrate` or `db:migrate` in any env, no seeds, no config edits. An experiment that needs one is `untestable (needs <step>)`.
 - Database rows you did not insert are read-only. Clean up by the ids your probe's inserts returned, never by a query that matches rows.
 - Use the narrowest command: `mix test path:line`, `bundle exec rspec path:line`.
@@ -44,4 +43,4 @@ A non-Elixir, non-Rails repo: use whatever its test runner is.
 
 ## Return
 
-One line per finding, nothing more: `<n> <verdict>` where verdict is `confirmed`, `refuted`, `static`, `desk`, or `untestable (<cause>)`, then the exact command and the decisive output lines.
+One line per finding, nothing more: `<n> <verdict>` where verdict is `confirmed`, `refuted`, `static`, `desk`, or `untestable (<cause>)`, then the exact command and the decisive output lines. Under a structured output, the verdict is the bare word and the cause goes in `cause`.
