@@ -1,7 +1,7 @@
 ---
 name: jira
 description: New, rewritten or edited Jira tickets: file a ticket or bug, track this, backlog it, TODOs into tickets, add acceptance criteria, trim or update a ticket's description. "Jira" is usually unsaid.
-allowed-tools: mcp__atlassian__createJiraIssue, mcp__atlassian__editJiraIssue, mcp__atlassian__getJiraIssue, mcp__atlassian__getVisibleJiraProjects, mcp__atlassian__getJiraIssueTypeMetaWithFields, mcp__atlassian__getJiraProjectIssueTypesMetadata, mcp__atlassian__createIssueLink, mcp__atlassian__getIssueLinkTypes, Read, Agent, SendMessage
+allowed-tools: mcp__atlassian__createJiraIssue, mcp__atlassian__editJiraIssue, mcp__atlassian__getJiraIssue, mcp__atlassian__listJiraProjects, mcp__atlassian__getJiraIssueTypeMetaWithFields, mcp__atlassian__listJiraProjectIssueTypesMetadata, mcp__atlassian__createJiraIssueLink, mcp__atlassian__listJiraIssueLinkTypes, Read, Agent, SendMessage
 ---
 
 # Jira
@@ -12,7 +12,7 @@ Create, rewrite and edit Jira tickets via Atlassian MCP.
 
 1. Ask for **project key**; never assume
 2. **Issue type**: default to **Task** if not specified (most feature/infra/cleanup work is a Task; reserve Story for larger POC/epic-ish items, Bug for defects)
-3. Validate project with `mcp__atlassian__getVisibleJiraProjects` if unsure
+3. Validate project with `mcp__atlassian__listJiraProjects` if unsure
 
 ## Drafting
 
@@ -43,7 +43,7 @@ Priority/labels silently fail on wrong format. Use exact structures:
 - **components**: `{"name": "API"}` (object with name field)
 - **assignee**: accountId or email depending on MCP server
 
-Unsure about format? Check fields with `mcp__atlassian__getJiraIssueTypeMetaWithFields` or `mcp__atlassian__getJiraProjectIssueTypesMetadata` first.
+Unsure about format? Check fields with `mcp__atlassian__getJiraIssueTypeMetaWithFields` or `mcp__atlassian__listJiraProjectIssueTypesMetadata` first.
 
 ## Writing good tickets
 
@@ -90,4 +90,4 @@ Auditing an epic's tickets goes one ticket at a time: verdict, confirmed facts, 
 Fetch current state with `mcp__atlassian__getJiraIssue` before editing (avoids clobbering fields you didn't mean to change).
 
 - **Field edits** (summary, description, labels, priority): `mcp__atlassian__editJiraIssue`
-- **Link related tickets** (blocks, relates to, parent/child): `mcp__atlassian__createIssueLink`; discover link types with `mcp__atlassian__getIssueLinkTypes` if unsure. Dependencies are Blocks links.
+- **Link related tickets** (blocks, relates to, parent/child): `mcp__atlassian__createJiraIssueLink`; discover link types with `mcp__atlassian__listJiraIssueLinkTypes` if unsure. Dependencies are Blocks links.

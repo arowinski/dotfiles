@@ -1,8 +1,8 @@
 import type { Register, ToolCallResult } from 'claude-code'
 
 const EDIT = 'mcp__atlassian__editJiraIssue'
-const COMMENT = 'mcp__atlassian__addCommentToJiraIssue'
-const TRANSITIONS = 'mcp__atlassian__getTransitionsForJiraIssue'
+const COMMENT = 'mcp__atlassian__addOrEditJiraIssueComment'
+const TRANSITIONS = 'mcp__atlassian__listJiraIssueTransitions'
 const GET = 'mcp__atlassian__getJiraIssue'
 const SEARCH = 'mcp__atlassian__searchJiraIssuesUsingJql'
 
@@ -41,12 +41,17 @@ function flatten(value: unknown): unknown {
     return `${o.key} ${fields.summary} (${flatten(fields.status)})`
   }
 
-  return Object.fromEntries(
+  const kept = Object.fromEntries(
     Object.entries(o)
       .filter(([k]) => !NOISE.has(k))
       .map(([k, v]) => [k, flatten(v)])
       .filter(([, v]) => !isEmpty(v)),
   )
+  const [only, ...rest] = Object.keys(kept)
+
+  // The v2 endpoint sends a status, type, priority or user as a bare
+  // `{name}` or `{displayName}`.
+  return rest.length === 0 && (only === 'name' || only === 'displayName') ? kept[only] : kept
 }
 
 // Text that isn't JSON keeps the server's answer.
@@ -68,21 +73,23 @@ const landed = (out: ToolCallResult) => out.deny === undefined && !out.isError
 // transitions JSON, so the caller keeps the server's answer.
 function transitionLines(text: string) {
   try {
-    const { transitions } = JSON.parse(text) as { transitions: Transition[] }
+    const { data } = JSON.parse(text) as { data: { transitions: Transition[] } }
 
-    return transitions.map(t => `${t.id}: ${t.name} → ${t.to.name}`).join('\n')
+    return data.transitions.map(t => `${t.id}: ${t.name} → ${t.to.name}`).join('\n')
   } catch {
     return null
   }
 }
 
 export const register: Register = on => {
-  // The server echoes the whole issue after an edit (~1.3k tokens) and the
-  // whole comment after a comment (~1k); the model only needs to know it landed.
+  // The server echoes the issue after an edit and the comment after a
+  // comment; the model only needs to know it landed.
   on('tool.call', { tool: EDIT }, async ($, e, next) => {
     const out = await next(e)
 
-    return landed(out) ? { result: `Updated ${e.issueIdOrKey}: ${Object.keys(e.fields as object).join(', ')}` } : out
+    const set = Object.keys({ ...(e.fields as object), ...(e.additional_fields as object) })
+
+    return landed(out) ? { result: `Updated ${e.issueIdOrKey}: ${set.join(', ')}` } : out
   })
 
   on('tool.call', { tool: COMMENT }, async ($, e, next) => {
@@ -91,8 +98,8 @@ export const register: Register = on => {
     return landed(out) ? { result: `Commented on ${e.issueIdOrKey}` } : out
   })
 
-  // The transitions JSON runs ~2.4k tokens, mostly icon URLs and status
-  // categories; transitionJiraIssue needs only the id.
+  // Each transition carries its status category and screen and availability
+  // flags; transitionJiraIssue needs only the id.
   on('tool.call', { tool: TRANSITIONS }, async ($, e, next) => {
     const out = await next(e)
     const lines = landed(out) && out.text !== undefined ? transitionLines(out.text) : null
@@ -100,9 +107,6 @@ export const register: Register = on => {
     return lines ? { result: lines } : out
   })
 
-  // Requested fields come back wrapped in metadata: each status, user and
-  // linked issue carries icon URLs, avatars and links (getJiraIssue -44%,
-  // searchJql -81% replayed over 30 days).
   on('tool.call', { tool: GET }, async ($, e, next) => flattened(await next(e)))
   on('tool.call', { tool: SEARCH }, async ($, e, next) => flattened(await next(e)))
 }
