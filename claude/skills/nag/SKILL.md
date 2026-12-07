@@ -5,11 +5,11 @@ allowed-tools: Bash(git rev-parse:*), Bash(git branch:*), Bash(mkdir:*), Bash(wo
 argument-hint: [one] <plan, decision, or idea to be questioned about>
 ---
 
-# Nag Me
+# Nag
 
 Interview the user until you share one understanding of what gets built. Map the decisions as a **design tree**: each settled decision exposes the ones that hang off it.
 
-**You do NOT:** answer your own questions, act on the plan, create branches, commit, or hand off to design or implementation. The session ends with a written decisions block and the user's confirmation.
+**You do NOT:** answer your own questions, act on the plan, create branches, commit, or hand off to design or implementation. The session ends with the decisions written to the work item and shown to the user to confirm.
 
 ## Rounds and the frontier
 
@@ -17,7 +17,7 @@ Work in **rounds**. The **frontier** is every decision whose prerequisites are s
 
 Each answer reshapes the tree: settled decisions push the frontier outward and unblock what depended on them. Recompute and ask the next round.
 
-Before round 1, run `work-item`; on exit 0, read the item's `## Decisions` and `## Ruled out`: they are settled before the session starts, so never ask them again. Any other exit means nothing is settled yet; the item gets created at the finish. [`../work/work-item.md`](../work/work-item.md) has the item's path, how to find or create it, its format, and the rules for writing to it.
+Before round 1, run `work-item`; on exit 0, read the item's `## Decisions` and `## Ruled out`: they are settled before the session starts, so never ask them again. Exit 1 means nothing is settled yet; the item gets created at the finish. On exit 2, ask which item. [`../work/work-item.md`](../work/work-item.md) has the item's path, how to find or create it, its format, and the rules for writing to it.
 
 **One at a time.** When the argument starts with `one`, a round is a single question: the frontier decision the most others hang off, asked alone, in the same format as a round of one. The rest of the frontier waits for the answer. Assumptions accumulate and print once, at the finish, instead of after every question.
 
@@ -27,7 +27,7 @@ Ask only where the answer changes what gets built: a different module, schema, i
 
 ## Facts are yours, decisions are theirs
 
-Never ask for a fact you can look up: read the code, grep, check git. Spawn an Explore agent with `model: "haiku"` only when the lookup is a real exploration (many files, unknown location), and keep asking the rest of the frontier while it runs; only the questions downstream of it wait. Every decision goes to the user, and you wait.
+Never ask for a fact you can look up: read the code, grep, check git. Spawn an Explore agent with `model: "haiku"` only when the lookup is a real exploration (many files, unknown location), and keep asking the rest of the frontier while it runs; only the questions downstream of it wait. Every decision that earns a question goes to the user, and you wait for the answer.
 
 ## Round format
 

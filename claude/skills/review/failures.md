@@ -6,7 +6,7 @@ Check 2 fails with Tidewave loaded but silent, and `ws status` shows the workspa
 
 Check 2 fails with `ws status` showing the workspace running but the Tidewave tools absent from the session → its MCP connection gave up while the workspace was down, and only the user can reconnect it.
 
-Any check still failing → ask in prose, one question: which is missing, and the choice between *continue on evidence only* (launch with `exercise: false`; the verifier and tester are skipped, every finding keeps its desk verdict and the report says so in the Coverage line) and *stop* (you restart the session in the right worktree, then rerun). In the Tidewave case above, offer *reconnect* first: the user runs `/mcp`, reconnects tidewave, and says go; then rerun check 2.
+Any check still failing → ask in prose, one question: which is missing, and the choice between *continue on evidence only* (launch with `exercise: false`; the verifier and tester are skipped, every finding keeps its desk verdict and the report says so in the Coverage line) and *stop* (the user restarts the session in the right worktree, then reruns). In the Tidewave case above, offer *reconnect* first: the user runs `/mcp`, reconnects tidewave, and says go; then rerun check 2.
 
 ## Tester blocked
 

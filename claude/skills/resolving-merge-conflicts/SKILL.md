@@ -12,7 +12,7 @@ Resolve by intent, not by picking lines. Every hunk has two authors who each wan
 
 ## Workflow
 
-1. **See the state.** `git status` names the operation and the conflicted files. For a merge, `git log --oneline --merge` lists the commits from both sides that touch the conflicts. For a rebase, `git rebase --show-current-patch` is the commit being replayed and `git log --oneline HEAD..<upstream>` the other side.
+1. **See the state.** `git status` names the operation and the conflicted files. `git log --oneline --merge` lists the commits from both sides that touch the conflicted files, in a merge, a rebase or a cherry-pick. For a rebase, `git rebase --show-current-patch` is the commit being replayed.
 
 2. **Find the primary source for each side.** Commit messages and `git show` for the commits, the PR (`gh pr view`, `gh-comments`), the ticket when the branch or PR names one. Know why each change was made before touching the hunk.
 

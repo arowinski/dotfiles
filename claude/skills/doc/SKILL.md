@@ -1,7 +1,7 @@
 ---
 name: doc
 description: Elixir docs (`@moduledoc`, `@doc`, `@spec`, `@type`, doctests), written or reviewed on user request: "document this", "review the docs", "go over docs/comments". Takes a file path or `branch`.
-argument-hint: [path to .ex file | branch]
+argument-hint: [check] [path to .ex file | branch]
 context: fork
 agent: doc-writer
 background: false
@@ -17,11 +17,11 @@ gates are the standard every draft is held to.
 
 Target: `$ARGUMENTS`. A file path runs the workflow on that file. `branch` runs it on every changed
 `.ex`/`.exs` file from `git diff origin/main... --name-only` (swap `origin/main` for the default branch),
-one file at a time, touched docs and comments only; the report lists every file. Empty target → return a
+one file at a time, touched docs and comments only; the report lists every file. On an empty target, return a
 one-line request for the path instead of guessing.
 
 `check` before the target (`check branch`, `check <path>`) reviews claims only, for someone else's code:
-skip steps 1-7 and run step 8's checks 1-4 on the existing docs, comments, `@spec`s and `@type`s. Return,
+skip steps 1-7 and step 9's report format, and run step 8's checks 1-4 on the existing docs, comments, `@spec`s and `@type`s. Return,
 per wrong or stale claim: `path:line`, the claim quoted, what the code does instead (`path:line`), and the
 corrected wording. Style, structure and missing docs are out of scope; a file with no wrong claim gets one
 line saying so.
@@ -56,7 +56,7 @@ Answer in working memory (not as visible output sections):
 4. **What does real usage look like?** A real snippet from the codebase: config, router line, call site.
    Never a synthetic placeholder or a fake module name.
 
-Can't answer 1 + 2 → return the questions instead of a draft; a fabricated answer is worse than no draft.
+If you can't answer 1 + 2, return the questions instead of a draft; a fabricated answer is worse than no draft.
 
 Then match sibling modules (same directory, same role). Count their public `def`s, `@doc`s (not `@doc false`),
 `@spec`s and `@type`s before deciding what this one documents. A construct the siblings document gets documented in their
@@ -82,7 +82,7 @@ Format: hard cap 120 chars/line; break at clause boundaries; rephrase sentences 
 ### 5. Cover per-type required fields
 
 Read the classified type's section in [`MODULE-TYPES.md`](MODULE-TYPES.md) and weave its fields into the prose, not a
-filled-in form. Bullets only for 3+ genuinely parallel items. Types without a section (Controller, Mix task,
+filled-in form. Bullets only for 3+ genuinely parallel items. Types without a section (Controller, Protocol implementation, Mix task,
 pure helper): the four questions suffice.
 
 ### 6. Document each public construct
@@ -109,13 +109,13 @@ After drafting, run every sentence through the full clear-writing checklist (pre
 
 ### 8. Verify before emit
 
-Check, in order:
+Check, in order. No check needs `mix compile` or `mix test`; leave them alone:
 
 1. Every factual claim matches current code, checked by reading it. Wrong beats fluffy; fix stale claims
-   before style work. Reading answers every question here, so leave `mix compile` and `mix test` alone
+   before style work
 2. Every backticked module resolves to a real `defmodule`: one `rg -n` with every name alternated
 3. `@spec` arities match; `@type t` fields match the struct/schema
-4. Doctests run without setup
+4. Doctests need no setup to run
 5. Redundancy pass: per sentence, "does the code, or an earlier sentence of this doc, already say this?" If yes, delete it
 6. Sentence pass: read the draft sentence by sentence. Each one has a subject and a verb and opens on a
    word. One that opens on a backticked symbol or hangs a list off a colon ("Submitted or missing:

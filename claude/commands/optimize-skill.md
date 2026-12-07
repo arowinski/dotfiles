@@ -14,7 +14,7 @@ Skills fail in two independent ways, and they need different evidence. A descrip
 
 Write 20 eval queries: 10 that should trigger, 10 that shouldn't. Realistic, specific, the way this user actually types - lowercase, file paths, a bit of backstory, occasional typos. The negatives carry the weight: make them near-misses that share vocabulary with the skill but belong to a sibling skill or to no skill at all. "Write a fibonacci function" as a negative for a PDF skill tests nothing.
 
-Skip queries where two skills legitimately both apply. Companion skills stack (a `commit` run loading `clear-writing` is correct), so a query with no single right answer teaches the optimizer noise.
+Skip queries where two skills legitimately both apply. Companion skills stack (a `human-writing` run loading `clear-writing` is correct), so a query with no single right answer teaches the optimizer noise.
 
 ```
 skill-eval triggers --skill claude/skills/<name> --evals /tmp/<name>-evals.json [--fixture <dir>]

@@ -13,7 +13,7 @@ allowed-tools: Bash(gh-comments:*), Bash(gh api:*), Bash(gh pr view:*), Bash(gh 
 
 ### Step 1: Resolve PR
 
-If $ARGUMENTS contains a PR number or URL, use that. Otherwise:
+Take the PR number or URL from $ARGUMENTS, or none for the current branch's PR:
 
 1. `gh pr view <pr-or-empty> --json number,url -q '"\(.url | split("/") | .[3]) \(.url | split("/") | .[4]) \(.number) \(.url)"'`
 2. If no PR is associated with the current branch and no arg given, stop and ask the user which PR
@@ -31,7 +31,7 @@ Source priority:
 
 For each finding capture: file path, line number on the PR head ref, category (security / bug / perf / etc., per Step 4) and severity (blocker / major / nit / polish / info), the claim, the suggested change or question.
 
-`/review` produces structured findings (Claim / Evidence / Reasoning / Fix, plus the verifier verdict). Draft the comment body from Evidence and Reasoning. Keep each finding's report number and the run id `/review` printed when it recorded the run; Step 9 records against them.
+`/review` produces structured findings (Claim / Evidence / Reasoning / Fix, plus the verifier verdict). Evidence and Reasoning go into the Step 5 brief as the evidence and the why. Keep each finding's report number and the run id `/review` printed when it recorded the run; Step 9 records against them.
 
 ### Step 3: Plausibility check
 
@@ -87,14 +87,14 @@ Each comment must:
 
 - Default shape: question first, then a sentence on WHY you're asking, grounded in concrete evidence. Examples:
   - "Should this also handle nil? `customer.plan` is nullable per schema L12, so `.price` would crash."
-  - "Could this return `{:error, reason}` instead of `nil`? Caller at `lib/api.ex:88` matches `{:error, _}` and would miss the failure."
+  - "Could this return `{:error, reason}` instead of `nil`? [The caller](https://github.com/<owner>/<repo>/blob/<sha>/lib/api.ex#L88) matches `{:error, _}` and would miss the failure."
   - "Would `cast_assoc` fit? Manual `put_assoc` skips validation; the parent changeset's `validate_required` won't see missing children."
   - Pure-question comments (no why) are OK only when the question itself is unambiguous from the cited code.
 - The question carries the point itself ("Could the check read the `Moderator` rows?"); a real finding opens with the concrete question, never "intentional?" or "is this deliberate?".
 - **Stop at the why.** Do NOT propose solutions, list alternatives, run tests inside the comment, paste analysis paragraphs, or recommend specific code. The reviewer asks; the author decides. A draft that includes "Consider X, Y, or Z" or "I ran the test suite and..." or a proposed code snippet is overreach; trim to the question + one why sentence.
 - Acknowledge uncertainty when relevant: "Possibly a misread, but..."
 - Reference concrete code with backticks; line numbers only when not obvious from inline placement
-- Keep to 1–3 sentences unless the rationale genuinely needs more
+- Keep to 1–3 sentences
 
 Avoid imperatives ("you should", "this must"), praise filler ("nice, but..."), and preambles before the question.
 
@@ -102,7 +102,7 @@ Avoid imperatives ("you should", "this must"), praise filler ("nice, but..."), a
 
 The drafts get checked by fresh eyes before the preview: the session that kept a finding is the one least able to see it fail. One `review-specialist` agent gets the repo path, the PR URL, base and head, the ticket's text and comments when the PR names one, and per comment its number, `path:line` and full draft, plus this angle:
 
-"Check of drafted PR review comments at the PR head. Return one verdict per comment, in place of the findings format: holds, moot, thin or unclear, each with evidence. Holds: every claim in the comment is true at the head and the author would thank you for it. Moot: a claim is false; the code follows a project rule or a sibling module's pattern (name it); the PR body, a PR thread (`gh-comments --all <pr>`, resolved threads included) or the ticket already raised or settled the point; or an open PR stacked on this branch already changes the code (`gh pr list --base <head branch>`). Thin: true, but the author would sigh: a naming or idiom preference, an optional refactor, a nit a formatter or an existing test covers, duplication confined to tests, a process ask (commit split, PR scope) where no code is wrong, a comment whose root cause another comment already raises, or a risk with no concrete failure. Unclear: what the author, reading it cold beside the diff, would misread or have to ask back. Read the cited code and its callers, and the `CLAUDE.md` files from the repo root up to `~` (you start without them). Evidence per verdict: `path:line`, the thread or ticket comment, or the command and its output. Non-scope: defects no comment raises."
+"Check of drafted PR review comments at the PR head. Return one verdict per comment, in place of the findings format: holds, moot, thin or unclear, each with evidence. Holds: every claim in the comment is true at the head and the author would thank you for it. Moot: a claim is false; the code follows a project rule or a sibling module's pattern (name it); the PR body, a PR thread (`gh-comments --all <pr>`, resolved threads included) or the ticket already raised or settled the point; or an open PR stacked on this branch already changes the code (`gh pr list --base <head branch>`). Thin: true, but the author would sigh: a naming or idiom preference, an optional refactor, a nit a formatter or an existing test covers, duplication confined to tests, a process ask (commit split, PR scope) where no code is wrong, a comment whose root cause another comment already raises, or a risk with no concrete failure. Unclear: what the author, reading it cold beside the diff, would misread or have to ask back. Read the cited code and its callers, and the `AGENTS.md` and `CLAUDE.md` files from the repo root up to `~` (you start without them). Evidence per verdict: `path:line`, the thread or ticket comment, or the command and its output. Non-scope: defects no comment raises."
 
 A moot or thin comment goes to Dropped with its evidence. An unclear one goes back to the standby writer with its number and the verdict, and the redraft is checked again. Done when every comment in the preview holds.
 

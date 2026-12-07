@@ -11,7 +11,7 @@ Reading (resume, review, test, the questions before a /nag round): only exit 0 i
 Writing:
 
 - Exit 1 with a path printed: the branch starts with something shaped like a ticket ID. Fetch that ticket; if it exists, create the item at the path, and if it doesn't (`release-2026-10`), the branch has no ticket.
-- No ticket, on `main`, `master` or a detached HEAD: ask for a ticket or a slug, and write no Steps line for that branch. The exception is a repo whose work all happens on `main` or `master` (dotfiles): one item lists that branch in Steps, holds one Next line per topic, and keeps each topic's detail in `<ITEM>/<topic>.md`.
+- No ticket, on `main`, `master` or a detached HEAD: ask for a ticket or a slug, and write no Steps line for that branch. The exception is a repo whose work all happens on `main` or `master` (dotfiles): one item lists that branch in Steps, holds one indented line per topic under that branch's Next line, and keeps each topic's detail in `<ITEM>/<topic>.md`.
 - No ticket on any other branch: `ls` the directory and ask whether to join an open item or start one with the branch name as the slug.
 - Exit 2: ask which.
 

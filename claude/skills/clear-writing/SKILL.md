@@ -1,6 +1,6 @@
 ---
 name: clear-writing
-description: Wording is the deliverable: draft or rework a README, doc, comment, release note, error string, UI copy or report, or make prose clearer or shorter ("tighten this"). Elixir docs go to doc.
+description: Wording is the deliverable: draft or rework a README, doc, code comment, release note, error string, UI copy or report, or make prose clearer or shorter ("tighten this"). Elixir docs go to doc.
 ---
 
 # Clear Writing
@@ -73,7 +73,7 @@ The vague version hides the fact; the plain version tells the reader what risk t
 
 ## Output
 
-Return only the prose. No commentary unless the user asks what changed, and no caveats about length or what was cut.
+Return only the prose. No commentary unless the user asks what changed, and no caveats about length or what was cut. An output format set by the skill or agent that loaded this one (a word count, a `left out:` line, a report) wins over this paragraph.
 
 Where the source is vague but real ("expires after some period"), keep the fact and drop the padding ("expires after a set period"). Deleting it entirely tells the reader less than the draft did, and inventing a specific value the source never gave is worse than either.
 

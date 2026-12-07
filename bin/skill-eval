@@ -285,9 +285,9 @@ def pct(n, d):
 def capture_artifacts(work, dest):
     """Save files the run created or changed, including ones outside the tree.
 
-    A skill's real output is often a file: /design writes a plan under the git
+    A skill's real output is often a file: /design writes a design under the git
     common dir, /doc edits modules in place. git status finds the tracked and
-    untracked ones; the plans dir sits inside .git and needs naming outright.
+    untracked ones; the work-item dir sits inside .git and needs naming outright.
     """
     saved = []
     try:

@@ -1,6 +1,6 @@
 # Work: list
 
-Run `work-item list`. Each line is tab-separated: status (`open` or `finished`), item, its Steps branches with PR number and state (`open`, `merged`, `gone`), the count of lines in `<ITEM>/follow-ups.md`, and the first Next line of an open branch (for a finished item, the follow-ups' age in days). Show it as a table in that order:
+Run `work-item list`. Each line is tab-separated: status (`open` or `finished`), item, its Steps branches with PR number and state (`open`, `merged`, `gone`), the count of lines in `<ITEM>/follow-ups.md`, and the first Next line of an open branch (for a finished item, the follow-ups' age in days). Show it as a table, rows in the printed order (open items first):
 
 | Item | Branches | Next / age | Follow-ups |
 |---|---|---|---|
