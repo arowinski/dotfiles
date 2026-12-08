@@ -480,9 +480,12 @@ def cmd_stats(args):
     if args.by_effort:
         return by_effort(window, applied, runs)
     by_angle = defaultdict(lambda: defaultdict(int))
+    by_section = defaultdict(lambda: defaultdict(int))
     for run in window:
         took = applied.get(run["run"], set())
         for f in run["findings"]:
+            by_section[f["section"]]["raised"] += 1
+            by_section[f["section"]]["applied"] += f["n"] in took
             row = by_angle[f["angle"]]
             if f["section"] in DROPPED:
                 row[f["section"]] += 1
@@ -497,6 +500,14 @@ def cmd_stats(args):
         rate = f"{row['applied'] / row['raised']:.0%}" if row["raised"] else "-"
         print(f"{angle:<16}{row['raised']:>7}{row['applied']:>8}{rate:>6}{row['weak']:>6}"
               f"{row['unlikely']:>9}{row['failed']:>7}")
+    print(f"\n{'section':<16}{'raised':>7}{'applied':>8}{'rate':>6}{'per run':>8}")
+    for section in SECTIONS:
+        row = by_section.get(section)
+        if not row:
+            continue
+        shown = section not in DROPPED
+        took, rate = (row["applied"], f"{row['applied'] / row['raised']:.0%}") if shown else ("-", "-")
+        print(f"{section:<16}{row['raised']:>7}{took:>8}{rate:>6}{row['raised'] / len(window):>8.2f}")
 
 
 def pr_for(repo, branch, pr):
@@ -832,7 +843,7 @@ def main():
     ap.add_argument("run")
     ap.add_argument("numbers", help="comma-separated finding numbers")
     ap.set_defaults(fn=cmd_applied)
-    st = sub.add_parser("stats", help="raised, applied, and dropped findings per angle")
+    st = sub.add_parser("stats", help="raised, applied, and dropped findings per angle and per section")
     st.add_argument("--since", help="YYYY-MM-DD, inclusive")
     st.add_argument("--until", help="YYYY-MM-DD, inclusive")
     st.add_argument("--by-effort", action="store_true",
