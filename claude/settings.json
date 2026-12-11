@@ -555,11 +555,6 @@
   "feedbackDrafts": "off",
   "spinnerTipsEnabled": false,
   "alwaysThinkingEnabled": true,
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "high"
-    }
-  },
   "pluginConfigs": {
     "cc-plugin-agents-md@builtin": {
       "options": {
