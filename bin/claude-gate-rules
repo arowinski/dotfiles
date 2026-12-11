@@ -44,12 +44,12 @@ case "$tool" in
     fi
     case "$key" in
       review) rules=$(sed -n '/^## Forbidden LLM tells/,/^## Bad-vs-good/p' "$skills/human-writing/SKILL.md") ;;
-      prbody) rules=$(sed -n '/^2\. Body/,/^### Step 5/p' "$skills/pr/SKILL.md") ;;
+      prbody) rules=$(cat "$skills/pr/body.md" 2>/dev/null || true) ;;
     esac
     ;;
 esac
 [ -n "$key" ] || exit 0
-# Heading renamed in the skill file: nothing to show, so don't bounce with an empty reason.
+# Heading renamed or rules file moved: nothing to show, so don't bounce with an empty reason.
 [ -n "$rules" ] || exit 0
 
 marker="/tmp/claude-gate-${key}-${sid}"
