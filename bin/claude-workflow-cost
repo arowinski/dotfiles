@@ -14,8 +14,8 @@ metric covers the phase one context change touches, so a change is judged on its
   callers                       searches for a symbol (a def, `Mod.fun`, a bare function name), and
                                 reads of the review-callers file, whose tokens carry like setup's
 
-Cost is token-equivalents at the input price: cache read 0.05 on Opus 5.5 (0.025 on Fable 5.1, 0.1
-otherwise), 5m write 1.25, 1h write 2, output 5.
+Cost is token-equivalents at the input price: cache read 0.05 on Opus 5.5 and Sonnet 5.5 (0.025 on
+Fable 5.2, 0.1 otherwise), 5m write 1.25, 1h write 2, output 5.
 Output is estimated (output_estimate.py): subagent transcripts record only the stream's opening count.
 A turn's cost is its prefix re-read plus its output, split across its tool calls; setup results also
 carry their tokens through every later turn (2.25 chars per token, measured 2026-10-16).
@@ -31,7 +31,7 @@ from pathlib import Path
 from output_estimate import Calls
 
 PROJECTS = Path.home() / ".claude" / "projects"
-W_READ = {"claude-opus-5-5": 0.05, "claude-fable-5-1": 0.025}
+W_READ = {"claude-opus-5-5": 0.05, "claude-sonnet-5-5": 0.05, "claude-fable-5-2": 0.025}
 W_5M, W_1H, W_OUT = 1.25, 2.0, 5.0
 CHARS_PER_TOKEN = 2.25
 TESTERS = {"tester", "tester-pw"}
