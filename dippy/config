@@ -9,6 +9,9 @@ ask git push "Confirm: push"
 ask git -C * push "Confirm: push"
 ask git -c * push "Confirm: push"
 ask gh pr review "Confirm: PR review is posted publicly"
+# A bare approval posts no text; `*` spans spaces, so anything between the number and --approve still asks (last match wins)
+allow gh pr review [0-9]* --approve
+ask gh pr review [0-9]* * --approve "Confirm: PR review is posted publicly"
 ask gh pr merge "Confirm: merge"
 ask ssh "Confirm: remote shell — may be production"
 

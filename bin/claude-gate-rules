@@ -29,7 +29,11 @@ case "$tool" in
     ;;
   Bash)
     cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty')
-    if printf '%s' "$cmd" | grep -qE 'gh pr (review|comment)\b'; then
+    # A bare approval has no text to check.
+    bare_approval='^gh pr review [0-9]+ --approve$'
+    if [[ $cmd =~ $bare_approval ]]; then
+      exit 0
+    elif printf '%s' "$cmd" | grep -qE 'gh pr (review|comment)\b'; then
       key=review
     elif printf '%s' "$cmd" | grep -qE 'gh api [^|;&]*pulls/[0-9]+/(reviews|comments)' \
       && printf '%s' "$cmd" | grep -qE -- '(--method|-X) *(POST|PUT|PATCH)|--input|(^| )-[fF] '; then
