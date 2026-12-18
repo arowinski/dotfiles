@@ -531,6 +531,15 @@
         ]
       },
       {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "claude-gate-rules"
+          }
+        ]
+      },
+      {
         "matcher": "Read",
         "hooks": [
           {

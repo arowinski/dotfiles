@@ -9,9 +9,14 @@
 # model rewrites the payload with the rules in front of it and re-issues the
 # call; the retry passes (per-session marker, 20 minutes).
 #
-# Wired in claude/settings.json under hooks.PreToolUse twice: matcher
-# "mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue", and matcher
-# "Bash" with `if: "Bash(gh *)"` so other Bash calls don't spawn it.
+# The model's first `Skill(review)` launch is refused the same way when no user
+# prompt in the transcript mentions a review or /feature. The transcript can lag
+# the current turn, so the reason leaves the last message for the model to judge.
+#
+# Wired in claude/settings.json under hooks.PreToolUse three times: matcher
+# "mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue", matcher
+# "Bash" with `if: "Bash(gh *)"` so other Bash calls don't spawn it, and matcher
+# "Skill" with no `if`: `Skill(review)` there misses launches with arguments.
 set -euo pipefail
 
 input=$(cat)
@@ -46,6 +51,25 @@ case "$tool" in
       review) rules=$(sed -n '/^## Forbidden LLM tells/,/^## Bad-vs-good/p' "$skills/human-writing/SKILL.md") ;;
       prbody) rules=$(cat "$skills/pr/body.md" 2>/dev/null || true) ;;
     esac
+    ;;
+  Skill)
+    [ "$(printf '%s' "$input" | jq -r '.tool_input.skill // empty')" = review ] || exit 0
+    transcript=$(printf '%s' "$input" | jq -r '.transcript_path // empty')
+    [ -f "$transcript" ] || exit 0
+    asked=$(jq -nRr '
+      def txt: if type == "string" then . else [.[]? | select(.type == "text") | .text] | join(" ") end;
+      any(inputs | fromjson?
+        | if .type == "user" and (.isMeta or .isCompactSummary or .isSidechain | not)
+            and (.origin.kind // "human") == "human" then .message.content | txt
+          elif .type == "attachment" and .attachment.type == "queued_command"
+            and (.attachment.commandMode // "prompt") == "prompt" then .attachment.prompt | txt
+          else empty end
+        | select(test("^<task-notification|^This session is being|^<agent-message|^Another Claude|^<local-command|^\\[Request") | not);
+        test("review|/feature|feature</command"; "i"))' "$transcript") || exit 0
+    [ "$asked" = false ] || exit 0
+    key=launch
+    lead="no prompt in this session asks for a review."
+    rules="Launch again only if the user's last message asks for one; check/see/look at means read it and answer."
     ;;
 esac
 [ -n "$key" ] || exit 0
