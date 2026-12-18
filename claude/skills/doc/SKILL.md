@@ -1,7 +1,7 @@
 ---
 name: doc
 description: Elixir docs (`@moduledoc`, `@doc`, `@spec`, `@type`, doctests), written or reviewed on user request: "document this", "review the docs", "go over docs/comments". Takes a file path or `branch`.
-argument-hint: [check] [path to .ex file | branch]
+argument-hint: [check] [path to .ex file | branch [base-ref]]
 context: fork
 agent: doc-writer
 background: false
@@ -15,9 +15,11 @@ One standard, both directions: writing means writing to it; reviewing means diff
 Before step 1, read the `# Elixir docs` section of `~/.claude/rules/elixir.md`: its core rule and quality
 gates are the standard every draft is held to.
 
-Target: `$ARGUMENTS`. A file path runs the workflow on that file. `branch` runs it on every changed
-`.ex`/`.exs` file from `git diff origin/main... --name-only` (swap `origin/main` for the default branch),
-one file at a time, touched docs and comments only; the report lists every file. On an empty target, return a
+Target: `$ARGUMENTS`. A file path runs the workflow on that file. `branch [base-ref]` runs it on every
+changed `.ex`/`.exs` file from `git diff <base>... --name-only`, one file at a time. The base is
+`base-ref` when given (a stacked level's base), else the open PR's base (`gh pr view --json baseRefName`),
+else the default branch; a stacked level diffed against the default branch pulls in every level below it.
+Per file, touched docs and comments only; the report lists every file. On an empty target, return a
 one-line request for the path instead of guessing.
 
 `check` before the target (`check branch`, `check <path>`) reviews claims only, for someone else's code:
