@@ -24,7 +24,7 @@ const isEmpty = (v: unknown) =>
 
 // A user becomes `name (accountId)`, the id kept because an assignee or
 // watcher edit takes it; a status, type or priority its name; a linked issue
-// `KEY summary (status)`. An issue fetched with only linked-issue fields
+// `KEY summary (status)`, or `KEY summary` when Jira sends no status. An issue fetched with only linked-issue fields
 // (summary, status, ...) collapses to that one line too, on purpose.
 function flatten(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(flatten)
@@ -38,7 +38,9 @@ function flatten(value: unknown): unknown {
 
   const fields = o.fields as Record<string, unknown> | undefined
   if ('key' in o && fields?.summary !== undefined && Object.keys(fields).every(k => LINKED_FIELDS.has(k))) {
-    return `${o.key} ${fields.summary} (${flatten(fields.status)})`
+    return fields.status === undefined
+      ? `${o.key} ${fields.summary}`
+      : `${o.key} ${fields.summary} (${flatten(fields.status)})`
   }
 
   const kept = Object.fromEntries(

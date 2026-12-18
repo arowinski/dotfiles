@@ -121,6 +121,23 @@ test('an issue reads back with users, statuses and linked issues flattened', asy
   })
 })
 
+test('a linked issue sent without a status reads back as key and summary', async ($, on) => {
+  const json = JSON.stringify({
+    key: 'ABC-7',
+    fields: {
+      summary: 'Draft schedules',
+      parent: { id: '10003', key: 'ABC-1', self: 'https://x/issue/10003', fields: { summary: 'Scheduling epic', issuetype: { name: 'Epic' } } },
+    },
+  })
+  on('tool.call', { tool: GET }, () => ({ result: json, text: json }))
+
+  const out = await $.tool.call({ tool: GET, cloudId: 'site', issueIdOrKey: 'ABC-7' })
+
+  expect(out).toEqual({
+    result: JSON.stringify({ key: 'ABC-7', fields: { summary: 'Draft schedules', parent: 'ABC-1 Scheduling epic' } }),
+  })
+})
+
 test('search results keep each issue key, summary and status', async ($, on) => {
   const json = JSON.stringify({
     data: {
