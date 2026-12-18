@@ -37,7 +37,10 @@ before add did, while their transcripts remain.
 misses sorts each comment by what the run saw: `before` (left before any run
 on the branch), `seen` (the commented line is in a kept patch of a run before
 it), `unseen` (kept patches lack it: a later push or an unchanged line), `?`
-(no kept patch). --since filters comments by creation date.
+(no kept patch). --since filters comments by creation date. A branch with no
+PR under its name is matched to the user's PR whose files best overlap its
+kept patches, so a branch renamed before its push still counts; runs under
+both names join on that PR.
 
 runs reads the transcripts, not the ledger: per /review run (the review skill's
 start to its `claude-review-ledger add`), the main session's calls, cache reads,
@@ -46,6 +49,7 @@ and the tokens of every subagent the run started, Agent-tool or workflow.
 """
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -518,6 +522,27 @@ def pr_for(repo, branch, pr):
     return int(found) if found else None
 
 
+@functools.cache
+def my_prs(repo):
+    """The user's 100 newest PRs in the repo with their changed files; more files make GraphQL time out."""
+    out = run_cmd("gh", "pr", "list", "--repo", repo, "--author", "@me", "--state", "all", "--limit", "100",
+                  "--json", "number,createdAt,files")
+    return [(p["number"], p["createdAt"], {f["path"] for f in p["files"]}) for p in json.loads(out or "[]")]
+
+
+def pr_by_files(repo, group):
+    """The PR a branch renamed before its push became: the user's PR opened after the first run whose
+    files best overlap the runs' kept patches, at Jaccard 0.5 or more (the renamed branches of
+    12-09 scored 0.8-0.9 against their PRs, the next-best PR 0.15)."""
+    files = {path for r in group for path in (patch_lines(r["run"]) or {})}
+    if not files:
+        return None
+    start = utc(min(r["at"] for r in group))
+    score, pr = max(((len(files & pf) / len(files | pf), n) for n, at, pf in my_prs(repo) if at >= start),
+                    default=(0, None))
+    return pr if score >= 0.5 else None
+
+
 def third_party_comments(repo, pr, me):
     """Top-level inline comments by anyone but the PR author and the user, bots included."""
     author = run_cmd("gh", "pr", "view", str(pr), "--repo", repo, "--json", "author", "--jq", ".author.login")
@@ -637,23 +662,48 @@ def cmd_misses(args):
     def fetch(key):
         repo, branch = key
         try:
-            pr = pr_for(repo, branch, next((r["pr"] for r in groups[key] if r["pr"]), None))
-            return pr, third_party_comments(repo, pr, me) if pr else []
+            return pr_for(repo, branch, next((r["pr"] for r in groups[key] if r["pr"]), None))
         except subprocess.CalledProcessError as e:
             print(f"skip {repo} {branch}: {e.stderr.strip().splitlines()[0] if e.stderr.strip() else e}",
                   file=sys.stderr)
-            return None, None
+            return False
 
     keys = sorted(groups)
     with ThreadPoolExecutor(max_workers=8) as pool:
-        fetched = dict(zip(keys, pool.map(fetch, keys)))
-    no_pr, records = 0, []
-    for (repo, branch), group in ((k, groups[k]) for k in keys):
-        pr, comments = fetched[(repo, branch)]
+        prs = dict(zip(keys, pool.map(fetch, keys)))
+    # Serial, so each repo's heavy PR-files query runs once.
+    for (repo, branch), pr in prs.items():
+        if pr is None:
+            try:
+                prs[(repo, branch)] = pr_by_files(repo, groups[(repo, branch)])
+            except subprocess.CalledProcessError as e:
+                print(f"skip {repo} {branch}: {e.stderr.strip().splitlines()[0] if e.stderr.strip() else e}",
+                      file=sys.stderr)
+                prs[(repo, branch)] = False
+    no_pr = sum(1 for pr in prs.values() if pr is None)
+    # A renamed branch and its new name resolve to one PR: its runs join, its comments count once.
+    merged = {}
+    for (repo, branch), pr in prs.items():
+        if pr:
+            name, joined = merged.get((repo, pr), (None, []))
+            merged[(repo, pr)] = (f"{name}, {branch}" if name else branch, joined + groups[(repo, branch)])
+
+    def comments_for(key):
+        repo, pr = key
+        try:
+            return third_party_comments(repo, pr, me)
+        except subprocess.CalledProcessError as e:
+            print(f"skip {repo}#{pr}: {e.stderr.strip().splitlines()[0] if e.stderr.strip() else e}",
+                  file=sys.stderr)
+            return None
+
+    keys = sorted(merged)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        fetched = dict(zip(keys, pool.map(comments_for, keys)))
+    records = []
+    for (repo, pr), (branch, group) in ((k, merged[k]) for k in keys):
+        comments = fetched[(repo, pr)]
         if comments is None:
-            continue
-        if not pr:
-            no_pr += 1
             continue
         comments = [c for c in comments if not args.since or c["created_at"][:10] >= args.since]
         if not comments:
