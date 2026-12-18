@@ -13,6 +13,7 @@ ask gh pr review "Confirm: PR review is posted publicly"
 allow gh pr review [0-9]* --approve
 ask gh pr review [0-9]* * --approve "Confirm: PR review is posted publicly"
 ask gh pr merge "Confirm: merge"
+ask gh stack merge "Confirm: merge"
 ask ssh "Confirm: remote shell — may be production"
 
 # Git mutations

@@ -1,10 +1,10 @@
 ---
 name: stack
-description: GitHub stacked PRs through `gh stack`: "stack" or "unstack" PRs, or a PR opened on top of another PR's branch.
-allowed-tools: Bash(gh stack link:*), Bash(gh pr view:*)
+description: GitHub stacked PRs through `gh stack`: "stack", "unstack" or "merge the stack", or a PR opened on top of another PR's branch.
+allowed-tools: Bash(gh stack link:*), Bash(gh stack merge:*), Bash(gh pr view:*)
 ---
 
-A **stack** is a chain of PRs, each based on the branch below it, registered as one stack on GitHub by the `gh stack` extension. PR bases that chain correctly are a stack only once they are linked. This skill runs `link` and `unstack`, with `gh stack <command> --help` as their reference; commits into a level and rebasing the levels above it belong to the commit skill.
+A **stack** is a chain of PRs, each based on the branch below it, registered as one stack on GitHub by the `gh stack` extension. PR bases that chain correctly are a stack only once they are linked. This skill runs `link`, `merge` and `unstack`, with `gh stack <command> --help` as their reference; commits into a level and rebasing the levels above it belong to the commit skill.
 
 ## Link
 
@@ -16,6 +16,10 @@ Every PR opened on top of another PR's branch gets linked, in the same turn it i
 2. `gh pr view <n> --json baseRefName` for each open PR in the stack: its base is the branch of the level below, or the default branch for the bottom level. Link also tries to rechain merged PRs' bases and GitHub answers 422 for those; that error is expected.
 
 Linked when link exits clean apart from that 422 and every open PR's base checks out; a base that differs is reported with its PR number.
+
+## Merge
+
+On a request to merge the stack: `gh stack merge <stack number or top PR number> --squash --yes`, never `gh pr merge` per level. It refuses when a level conflicts with the default branch; rebase the stack, then run it again. Merged when it exits clean.
 
 ## Unstack
 
