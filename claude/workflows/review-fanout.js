@@ -45,7 +45,7 @@ const ANGLES = {
   },
   security: {
     agentType: 'review-specialist',
-    scope: 'Security: auth, input validation, secrets, injection, authz, SSRF, deserialization, crypto, race conditions on security-relevant paths, personal data (emails, phone numbers, text users wrote) reaching logs, job args, error reporters such as Sentry, or chat such as Slack. Reasoning must describe a concrete attack: input source -> vulnerable sink -> impact; for personal data, the field -> the sink -> who can read it there. An action that revokes access (password reset, email change, archive, sign-out, marking unavailable) also invalidates outstanding tokens and links and ends live sessions and sockets; one it leaves working is a finding. Non-scope: style, naming, architecture.',
+    scope: 'Security: auth, input validation, secrets, injection, authz, SSRF, deserialization, crypto, race conditions on security-relevant paths, personal data (emails, phone numbers, text users wrote) reaching logs, job args, error reporters such as Sentry, or chat such as Slack. Reasoning must describe a concrete attack: input source -> vulnerable sink -> impact; for personal data, the field -> the sink -> who can read it there. An action that revokes access (password reset, email change, archive, sign-out, marking unavailable) also invalidates outstanding tokens and links and ends live sessions and sockets; one it leaves working is a finding. For user-written text the diff stores or loosens validation on, find every place it is rendered, other apps in the repo included; one that renders it as unescaped HTML is a finding. Non-scope: style, naming, architecture.',
   },
   architecture: {
     agentType: 'review-specialist',
