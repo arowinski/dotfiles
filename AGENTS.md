@@ -10,4 +10,4 @@ Before proposing a keybinding, read `keyboard/voyager-layout.md` (Colemak-DH).
 
 Commit prefix names the tool the change serves, as in `git log` (`Claude -` covers `claude/`, `dippy/`, and Claude's `bin/` scripts); a new prefix needs the user's OK. The prefix beats the commit skill's bare-subject rule: a local convention, not a clash to flag.
 
-A change with a line in `~/.claude/retro-pending.md` is an experiment: it stays uncommitted until its verdict, so leave it out of commit and push lists. One already committed stays, with no history rewrite to pull it out.
+A change with a line in `~/.claude/retro-pending.md` is an experiment: leave it out of commit and push lists unless the user names it. Committed with the verdict open, its pending line gets the hash, and a bad verdict is a revert commit, never a history rewrite.
