@@ -18,7 +18,7 @@ News feed for a senior developer working with AI agents and developer tooling. W
    ```
    gh api repos/elixir-lang/elixir/releases --jq '[.[] | select(.tag_name | test("latest") | not)][0:4][] | "\(.tag_name)\t\(.published_at)"'
    gh api repos/erlang/otp/releases --jq '.[0:4][] | "\(.tag_name)\t\(.published_at)"'
-   for p in phoenix phoenix_live_view ecto ash oban req igniter tidewave bandit plug nx; do echo "== $p"; curl -s https://hex.pm/api/packages/$p | jq -r '.releases[0:3][] | "\(.version)\t\(.inserted_at)"'; done
+   for p in phoenix phoenix_live_view ecto oban req igniter tidewave bandit plug nx; do echo "== $p"; curl -s https://hex.pm/api/packages/$p | jq -r '.releases[0:3][] | "\(.version)\t\(.inserted_at)"'; done
    gh api '/advisories?ecosystem=erlang&per_page=10' --jq '.[] | "\(.published_at)\t\(.severity)\t\(.ghsa_id)\t\(.summary)"'
    gh api 'repos/anthropics/claude-code/releases?per_page=10' --jq '.[] | "\(.tag_name)\t\(.published_at)"'
    gh api 'repos/rails/rails/releases?per_page=5' --jq '.[] | "\(.tag_name)\t\(.published_at)"'
@@ -29,7 +29,7 @@ News feed for a senior developer working with AI agents and developer tooling. W
    curl -s https://lobste.rs/hottest.json | jq -r '.[0:25][] | "\(.score)\t\(.title)\t\(.url // .comments_url)"'
    ```
 
-   In the same batch, two WebSearch calls (`mode: standard`), each with the current month and year in the query: AI coding agent and MCP releases; CVEs and supply-chain incidents.
+   In the same batch, three WebSearch calls (`mode: standard`), each with the current month and year in the query: new frontier model releases (OpenAI, Google, Anthropic, xAI); AI coding agent and MCP releases; CVEs and supply-chain incidents.
 
    Core releases come only from the `gh api` lines: they carry CVEs and never surface on elixirstatus. The advisory feed lags new GHSAs by days, so a CVE named in release notes counts even before the feed lists it. Thinking Elixir is not a source: the podcast ended at episode 309 on 2026-06-23.
 
@@ -57,8 +57,8 @@ News feed for a senior developer working with AI agents and developer tooling. W
 ## Tiers
 
 **Tier 1**, always covered, every minor release counts:
-- Elixir / Phoenix ecosystem: Elixir core, OTP/BEAM, Phoenix, LiveView, Ecto, and ecosystem libs/tools (Ash, Oban, Tidewave, Nx/Bumblebee, Broadway, Igniter, Req, mix/hex tooling)
-- AI: Claude Code / Anthropic updates, AI coding agents and tools, MCP servers and integrations, LLM developer tooling and workflows
+- Elixir / Phoenix ecosystem: Elixir core, OTP/BEAM, Phoenix, LiveView, Ecto, and ecosystem libs/tools (Oban, Tidewave, Nx/Bumblebee, Broadway, Igniter, Req, mix/hex tooling)
+- AI: Claude Code / Anthropic updates, new frontier model releases (OpenAI, Google, Anthropic, xAI), AI coding agents and tools, MCP servers and integrations, LLM developer tooling and workflows
 
 **Tier 2:**
 - Ruby / Rails and other notable language/framework releases
@@ -68,4 +68,4 @@ News feed for a senior developer working with AI agents and developer tooling. W
 - Popular: HN ≥ 200 points or Lobsters ≥ 50, and the story is infra/devops tooling (CI, build, deploy, observability), a database, or major industry news.
 - Actionable: a dated change the reader must act on (deprecation, support end, certificate or runtime deadline), at any score.
 
-Tier 1 and 2 items need no aggregator presence. Every tier: technical substance only, so hype, marketing, listicles, and "best AI tools" roundups stay out.
+Tier 1 and 2 items need no aggregator presence. Ash and its packages are out at every tier, CVEs included: the reader doesn't use them. Every tier: technical substance only, so hype, marketing, listicles, and "best AI tools" roundups stay out.
