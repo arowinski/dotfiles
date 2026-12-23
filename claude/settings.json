@@ -110,7 +110,6 @@
       "Bash(claude plugin validate:*)",
       "Bash(tmux-ws-running:*)",
       "Bash(gatt ws:*)",
-      "Bash(ensure-docker:*)",
       "Bash(process-compose process list:*)",
       "Bash(process-compose process logs:*)",
       "Bash(git-clean-branches:*)",
