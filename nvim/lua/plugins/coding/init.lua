@@ -1,5 +1,4 @@
 return {
-  { "tpope/vim-bundler", cmd = "Bopen" },
   {
     "numToStr/Comment.nvim",
     keys = { "gc", "gcc", "gb", "gbc" },
@@ -62,28 +61,6 @@ return {
     init = function()
       vim.g["test#strategy"] = "vtr"
       vim.g["test#javascript#jest#executable"] = "yarn test"
-    end,
-  },
-  {
-    "tpope/vim-projectionist",
-    lazy = false,
-    dependencies = { "tpope/vim-rails" },
-    keys = {
-      { "<leader>av", ":AOV<CR>", "Open alternate in vsplit" },
-      { "<leader>rv", ":ROV<CR>", "Open related in vsplit" },
-    },
-    config = function()
-      vim.api.nvim_create_autocmd("User", {
-        pattern = "ProjectionistDetect",
-        callback = function()
-          require("plugins.coding.projectionist").append_projections(vim.bo.filetype)
-        end,
-      })
-
-      vim.cmd([[
-        command! ROV silent only|RV
-        command! AOV silent only|AV
-      ]])
     end,
   },
 }
