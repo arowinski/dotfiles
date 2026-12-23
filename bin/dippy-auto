@@ -27,6 +27,9 @@
 # "Monitor".
 set -euo pipefail
 
+# Where no mise config names jq, its shim adds 0.1s to each of the calls below.
+jq() { /usr/bin/jq "$@"; }
+
 input=$(cat)
 tool=$(printf '%s' "$input" | jq -r '.tool_name')
 command=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
