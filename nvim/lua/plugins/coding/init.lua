@@ -15,7 +15,8 @@ return {
   {
     "gbprod/yanky.nvim",
     config = function()
-      require("yanky").setup({})
+      -- The default "shada" storage writes yanked secrets to disk
+      require("yanky").setup({ ring = { storage = "memory" } })
 
       vim.keymap.set({ "n", "x" }, "p", "<Plug>(YankyPutAfter)")
       vim.keymap.set({ "n", "x" }, "P", "<Plug>(YankyPutBefore)")

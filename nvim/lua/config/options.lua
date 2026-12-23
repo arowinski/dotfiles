@@ -16,6 +16,9 @@ vim.opt.splitright = true
 vim.opt.undofile = true
 vim.opt.undolevels = 10000
 
+-- Neovim's default with registers off (<0): they put deleted and yanked secrets on disk
+vim.opt.shada = "!,'100,<0,s10,h"
+
 -- Don't wrap long lines
 vim.opt.wrap = false
 
