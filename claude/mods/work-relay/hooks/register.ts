@@ -127,6 +127,9 @@ const NEXT_SHAPE = /^- `?[\w./-]+`? @`?[0-9a-f]{7,}`?:( \S|$)/
 const STEP_STATUS = /\b(merged|pushed|unpushed|committed|uncommitted|rebased|amended|in review|wip)\b/i
 // A decision credited to the user without their words is the model's own call.
 const UNQUOTED_USER = /\(user \d\d-\d\d(?!: ["“])/
+// So is one quoting only assent ("fine, go"): it answered a question, it didn't settle the decision.
+const ASSENT_QUOTE =
+  /\(user \d\d-\d\d: ["“](?:(?:ok(?:ay)?|y|yes|yep|yup|yeah|sure|fine|agreed?|lgtm|go|on|ahead|then|with|it|do|let'?s|continue|proceed|sounds|good|ffs)\b[\s,.!]*)+["”]/i
 
 function sectionAt(text: string, index: number) {
   const heading = text.slice(0, index).match(/^## (.+)$/gm)?.pop()
@@ -148,7 +151,7 @@ function driftIn(section: string, before: string, after: string) {
       const isOff =
         (section === 'Next' && NEXT_LIKE.test(line) && !NEXT_SHAPE.test(line)) ||
         (section === 'Steps' && STEP_STATUS.test(line)) ||
-        (section === 'Decisions' && UNQUOTED_USER.test(line))
+        (section === 'Decisions' && (UNQUOTED_USER.test(line) || ASSENT_QUOTE.test(line)))
 
       if (isOff) {
         drift.push(line)
@@ -161,7 +164,7 @@ function driftIn(section: string, before: string, after: string) {
 
 function denial(drift: string[]) {
   return [
-    'Work item: Next is `- <branch> @<sha>: <action>` and Steps carry no status; commits, pushes and PR state come from git and gh. A user decision quotes the words that settled it, `(user MM-DD: "<their words>")`; without them it is `(assumed MM-DD)`. Rewrite these lines:',
+    'Work item: Next is `- <branch> @<sha>: <action>` and Steps carry no status; commits, pushes and PR state come from git and gh. A user decision quotes the words that settled it, `(user MM-DD: "<their words>")`; without them, or with only an assent to quote ("go", "fine, go"), it is `(assumed MM-DD)`. Rewrite these lines:',
     ...drift,
   ].join('\n')
 }

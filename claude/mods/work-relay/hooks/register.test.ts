@@ -473,6 +473,16 @@ test('refuses a decision credited to the user without their words', async ($, on
   expect(written).toEqual([])
 })
 
+test('refuses a decision credited to the user with only an assent to quote', async ($, on) => {
+  const written = writes(on, { [ITEM]: ITEM_TEXT })
+  const line = '- Keep environment off the manager form (user 12-17: "fine, go")'
+
+  const refused = await edit($, '- Dates in the local zone (user 10-16)', `- Dates in the local zone (user 10-16)\n${line}`)
+
+  expect(refused.deny).toContain(line)
+  expect(written).toEqual([])
+})
+
 test('takes a user decision that quotes them and an assumed one', async ($, on) => {
   const written = writes(on, { [ITEM]: ITEM_TEXT })
   const kept = '- Dates in the local zone (user 10-16)'
