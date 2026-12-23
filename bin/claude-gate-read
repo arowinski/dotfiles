@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# PreToolUse gate on Read: refuse a full read of a text file over 16KB,
-# roughly 4k tokens. Bytes rather than lines because cost is in tokens
+# PreToolUse gate on Read: refuse a full read of a text file over 20KB,
+# roughly 5k tokens. Bytes rather than lines because cost is in tokens
 # and a line count lets long-line JSON, lockfiles and generated code through.
 #
 # A targeted read (offset or limit) passes, as does a diff, anything binary,
@@ -13,7 +13,7 @@ set -euo pipefail
 # Where no mise config names jq, its shim adds 0.1s to each of the calls below.
 jq() { /usr/bin/jq "$@"; }
 
-max_kb=16
+max_kb=20
 input=$(cat)
 path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty')
 bounded=$(printf '%s' "$input" | jq -r '(.tool_input.offset // .tool_input.limit // empty) | tostring')

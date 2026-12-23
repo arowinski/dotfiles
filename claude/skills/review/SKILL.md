@@ -96,7 +96,7 @@ Only the merge sees `settled`, never the angles: a finding it matches to a decis
 
 ## 4. Gather
 
-The completion notification cuts the workflow's `<result>` short. Read the `<output-file>` it names in one `Read` with `limit: 2000` and `allow_large: true` (a bounded read passes the 16KB read gate); its `.result` holds:
+The completion notification cuts the workflow's `<result>` short. Read the `<output-file>` it names in one `Read` with `limit: 2000` and `allow_large: true` (a bounded read passes the read gate); its `.result` holds:
 
 - `findings`: merged across angles (same file, line and claim), each with the `angles` that raised it, a `note` where angles converged from different directions (signal: say so in the finding), and its verdict
 - `dropped`: cleanups whose fix conflicted with a correctness or security finding on the same line or mechanism; the defect wins
