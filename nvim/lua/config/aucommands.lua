@@ -33,6 +33,26 @@ vim.api.nvim_create_autocmd({ "InsertLeave", "TextChanged" }, {
   end,
 })
 
+-- The undo file keeps old text in plain form after the file itself is gone.
+-- Set on open: auto-save above writes without firing BufWritePre, which only covers :saveas
+vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "BufWritePre" }, {
+  group = augroup,
+  pattern = {
+    "/tmp/*",
+    "/private/tmp/*",
+    "/var/folders/*",
+    "/private/var/folders/*",
+    "secrets*",
+    ".env*",
+    "*.key",
+    "*.pem",
+    ".zsh_local",
+  },
+  callback = function(event)
+    vim.bo[event.buf].undofile = false
+  end,
+})
+
 -- create directories on file save
 vim.api.nvim_create_autocmd("BufWritePre", {
   group = augroup,
