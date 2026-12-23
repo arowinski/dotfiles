@@ -1,38 +1,38 @@
 # PR body rules
 
-The body exists to make review faster and to answer WHY when someone reaches this PR via git blame later. The diff shows WHAT; the body may contain only what the diff can't show:
-- The problem and why now (mandatory, 1-3 sentences; this opens the body)
-- An approach decision and its tradeoff
-- Breaking change + migration path
-- Deliberate non-goals ("X deferred to follow-up"), but only a design choice a reader would be surprised by from the diff; "not built yet" / placeholders are scope the diff already shows, cut them
+The body tells a reviewer why this change exists, and tells the same to someone who lands here from git blame later. The diff already shows what changed and how.
 
-Banned:
-- File-by-file change inventories, restating the diff, implementation narration ("first extracted, then..."), naming which files hold the change ("the real change is `foo.ex`")
-- "Also updates tests/formatting": never mention tests unless they're the main change
-- Meta-headers that address the reviewer ("Worth a reviewer's eye", "Note for reviewers", "Please pay attention to"). State the decision directly.
-- A leading H1 (`# Title`) that repeats the PR title: GitHub renders the title already; open with the first real section
-- "Part N / roadmap" sequencing ("Part 2 adds X, Part 3 wires it in") and "Stacked on #N" / base-branch plumbing: name the concrete consumer instead, once its PR is open ("the importer will map them to…"); stacking goes in `--base`, not the body
-- Private/local/spike branch names reviewers can't see: describe the design without anchoring it to the branch
-- Pre-defence against review comments nobody made, and notes on where the diff departs from the user's own ticket (they update the ticket)
-- Justifying an established feature (a legacy port, a roadmap item): reviewers know the product; cite a precedent PR instead
-- `cc @person` and heads-up mentions, unless the user asks for one
-- Work with no PR yet: a later stack level, a planned consumer, "none yet" under related PRs
+Two short paragraphs:
+
+1. **The problem**, one sentence, a second only if it needs it: what was wrong or missing, and who it hit. Say only what the brief says went wrong; a consequence it does not name is invented.
+2. **What is different now**, one or two sentences: the outline of the solution, the way you would say it to a teammate at their desk.
+
+Then stop; most bodies end here. One more sentence is only for a choice a reviewer would report as a bug, or a break someone outside this PR has to act on (a changed API, a removed field).
+
+The brief holds more than the body needs: the rest of it is there so these two paragraphs are right. Left out, even when the brief has it, unless it says the user asked for it:
+- Files, modules, functions, columns and params, unless the PR is about that name
+- What stays as it was, and the exceptions and edge cases the code handles
+- Tradeoffs and rejected alternatives: a reviewer who wonders will ask
+- Deploy order, migration mechanics, run time, irreversibility: the session tells the user, who decides
+- What was or wasn't tested, Visual QA, screenshots
+- Counts and measurements, unless the number is the problem
+- Tests, renames and cleanups that came along
+- Stack or roadmap position, private branch names, work with no PR yet, `cc` and @-mentions
+- Answers to objections nobody raised, and where the diff departs from its ticket
 
 Example:
-- Not: "This PR adds FooWorker, updates the schema, refactors bar.ex, and adds tests."
-- Yes, the problem and the approach as separate blocks:
+- Not: "This PR adds `FooWorker`, updates the schema, refactors `bar.ex`, and adds tests. The old job stays until the next release. Deploy the worker first."
+- Yes:
 
   ```markdown
-  Events stuck in the outbox after deploys because the drain job died with the pod.
+  Events stuck in the outbox after deploys, because the drain job died with the pod.
 
-  This moves draining to `FooWorker` (Oban, unique per aggregate), so retries survive restarts. The schema change is additive; safe to roll back.
+  Draining is now a background job that survives restarts and runs once per aggregate.
   ```
 
 Form:
-- ~100 words; a breaking change or migration step adds its own sentence, and the rest still fits ~100
-- Bullets only when 3+ of the facts above exist; otherwise prose
-- Third person, present tense ("This adds...", not "I added...")
-- Backticks for code refs
-- One block per role: the problem, the approach. One paragraph = one line (GitHub renders a single newline as a break), and a blank line between every two blocks (paragraphs, lists, headings, images); adjacent lines render as one wall.
-- Jira fetched? Don't restate the ticket; the link carries it. Describe what the diff actually did and why, not what the ticket assumed would be done: when the implementation diverged from the ticket's planned approach or ACs, the body follows the diff, not the ticket.
-- A PR template: the problem, why, the approach and its decisions go in the motivation/context section; reference lines (ticket ref, related PRs) stay. Delete a section that would restate the diff (a "Changes" list), has nothing true to say, or asks for proof the draft can't hold (Visual QA, screenshots): the user adds it or skips it.
+- Prose. Bullets only for 3+ parallel changes a user of the product would notice
+- Third person, present tense ("This adds...", not "I added..."), backticks for code
+- One paragraph is one line, with a blank line between blocks: GitHub renders a single newline as a break
+- A PR template: both paragraphs go in its motivation/context section, its reference lines (ticket, related PRs) stay, every other section is deleted. No H1 repeating the title, no heading aimed at the reviewer
+- The body follows the diff, not the ticket: the link carries the ticket

@@ -46,17 +46,16 @@ Extract the ticket from the branch name; found, fetch Jira for motivation/ration
    - Plain imperative ("Add feature", "Fix bug"), bare: no `feat(x):`, ticket id or stack marker (`[ENG-1150 1/3]`), whatever recent PRs carry
    - No code identifiers: file paths, atoms, module/function names, snake_case, backtick tokens. Paraphrase to prose (`:retry_outbox` → "the outbox retry flag"); code tokens belong in the body where context exists
 
-2. Body: the standby writer drafts it from a brief sent by `SendMessage`. Context unclear? Ask the user first. The brief carries the facts, never prose to polish: the problem and why now, the approach and its tradeoff, any breaking change or migration step, any deliberate non-goal, the ticket link, the head SHA for any code link, the template's path (Step 3), and in edit mode the current body with the human-written parts to keep. Tell it to follow `body.md`, which it read on standby. The writer sees nothing else of this session, so a fact missing from the brief is missing from the body; it marks a gap `[?: ...]` instead of guessing, and a gap goes back to the user or the diff before Step 5. Then count the body's words (`wc -w`): over 100, or over ~130 with a breaking change or migration step, send the standby writer the count and ask it to cut to `body.md`'s length before Step 5.
+2. Body: the standby writer drafts it from a brief sent by `SendMessage`. Context unclear? Ask the user first. The brief carries the facts, never prose to polish, and only the ones the body may use: what was wrong or missing and who it hit, what is different now in outline, a choice a reviewer would report as a bug if there is one, a break someone outside the PR has to act on, the ticket link, the head SHA for any code link, the template's path (Step 3) with no word on its sections unless the user gave one (`body.md` decides which are filled and which are deleted), and in edit mode the current body with the human-written parts to keep. Tell it to follow `body.md`, which it read on standby. The writer sees nothing else of this session, so a fact missing from the brief is missing from the body; it marks a gap `[?: ...]` instead of guessing, and a gap goes back to the user or the diff before Step 5. Then read the draft sentence by sentence against `body.md`: each one is the problem, the outline of the solution, or the one extra it allows. Delete any other yourself before Step 5.
 
 ### Step 5: Interactive confirmation (REQUIRED, DO NOT SKIP)
 
 **STOP. Do NOT create or edit the PR yet.** This gate applies to `gh pr edit` exactly as to
 `gh pr create`: an updated body is a new draft and needs its own confirmation.
 
-1. Display generated title and body, the body's `wc -w` output on the line above it. Over Step 4's
-   limit: its cut was skipped, so make it before
-   displaying. The count is the whole body, template headings and reference lines included; no part of it is exempt. When editing an existing PR, show the full proposed body (not a description of
-   the changes).
+1. Display generated title and body. When editing an existing PR, show the full proposed body (not a
+   description of the changes). A deploy order, a data migration someone runs by hand, or a step that
+   can't be undone goes in one line under the draft, for the user: the body leaves it out.
 2. Ask in text, one line: "Draft ready. Reply `create` to open it." (create mode) / "Reply `update` to
    apply it." (edit mode). Not a yes/no question: a plain "yes" has no defined meaning here.
    An explicit imperative ("create", "update", "go", "push it", "do it") = confirmed.
