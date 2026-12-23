@@ -7,7 +7,7 @@ The retro's monthly last step. Scan what changed around Claude Code since the la
 2. **Spawn** one `general-purpose` agent and wait for its report. The brief carries:
    - the window, plus the last report and the newest `$D/research_notes/claude-tools-*/findings.md`, read first so nothing gets reported twice
    - every source below, each one checked; an item counts only once its date is seen inside the window
-   - the setup to judge against, read only: `claude/settings.json`, `claude/{skills,agents,commands,mods,workflows}`, `bin/`, and the Experiments and Ruled out sections of `$D/work/dotfiles.md`
+   - the setup to judge against, read only: `claude/settings.json`, `claude/{skills,agents,commands,mods,workflows}`, `bin/`, `~/.claude/retro-pending.md`, and the Ruled out section of `$D/work/dotfiles.md`
    - read-only everywhere, installs nothing, writes no files
    - the reply: up to 8 items to try or watch, one line each (name, date, what it does, what it fits or overlaps); changelog entries that change how this setup works, by version; sources empty this window; new sources worth adding; then the full text of `findings.md` (URL, date and detail per item) and of the report (Try, Re-probe and Watch paragraphs, under 200 words)
 

@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Analyze Claude Code usage for retro: one day, or by default the days since the last retro."""
+"""Analyze Claude Code usage for retro: one day, or by default the days since the last retro.
+
+  claude-retro [today|yesterday|YYYY-MM-DD] [--unused-allow]
+
+Past BRIEF_OVER_DAYS days, a session with nothing flagged shrinks to one line. --unused-allow adds
+the Bash allow rules no command matched in 30 days, and reads every transcript of those days for it.
+"""
 
 import fnmatch
 import json
@@ -18,7 +24,9 @@ HOOK_LOG = CLAUDE_DIR / "hook-approvals.log"
 RETRO_LOG = CLAUDE_DIR / "retro-log.md"
 
 MAX_PROMPTS_SHOWN = 10
-MAX_DAYS = 3
+MAX_DAYS = 7
+BRIEF_OVER_DAYS = 3
+WEEKS = 8
 # A log entry like "## 2026-10-24 (out of retro: LSP decision)" was written outside a retro.
 RETRO_HEADER = re.compile(r"^## (\d{4}-\d{2}-\d{2})(?! \(out of retro)", re.MULTILINE)
 
@@ -613,7 +621,6 @@ def parse_hook_log(days):
         "top_ask": top(ask_cmds),
         "classifier_count": len(to_classifier),
         "top_classifier": top(classifier_cmds),
-        "unused_allow": unused_allow(days[-1]),
     }
 
 
@@ -713,8 +720,51 @@ def unused_allow(target):
     return sorted(unmatched)
 
 
+SHORTER_PATTERNS = re.compile(
+    r"concise|shorter|too (long|verbose)|cut (the )?fluff|less (words|text)|more human", re.IGNORECASE
+)
+
+
+def weekly_rates():
+    """Per calendar week, how many of every 1,000 typed prompts swore or asked for less text."""
+    this_week = date.today() - timedelta(days=date.today().weekday())
+    first = this_week - timedelta(weeks=WEEKS - 1)
+    weeks = defaultdict(lambda: [0, 0, 0])
+    with open(HISTORY) as f:
+        for line in f:
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            day = date.fromtimestamp(entry["timestamp"] / 1000)
+            prompt = entry.get("display", "")
+            if day < first or is_meta_prompt(prompt):
+                continue
+            week = weeks[day - timedelta(days=day.weekday())]
+            week[0] += 1
+            week[1] += bool(FRUSTRATION_PATTERNS.search(prompt))
+            week[2] += bool(SHORTER_PATTERNS.search(prompt))
+    return [
+        {"week_of": str(w), "prompts": n, "swearing_per_1k": round(1000 * s / n, 1), "shorter_per_1k": round(1000 * c / n, 1)}
+        for w, (n, s, c) in sorted(weeks.items())
+    ]
+
+
+FLAGS = ("corrections", "quality_nags", "overact_signals", "classifier_denials")
+BRIEF_KEYS = ("id", "intent", "outcome", "prompt_count", "duration_min", "model_calls_per_prompt")
+
+
+def brief(session):
+    """A session with nothing flagged, cut to one line; any other unchanged."""
+    bad_run = any(r["next"] in ("correction", "overact", "nag") for r in session.get("skill_runs", []))
+    if bad_run or any(session.get(k) for k in FLAGS):
+        return session
+    return {k: session[k] for k in BRIEF_KEYS if k in session}
+
+
 def main():
-    days = parse_days(sys.argv[1] if len(sys.argv) > 1 else None)
+    args = [a for a in sys.argv[1:] if a != "--unused-allow"]
+    days = parse_days(args[0] if args else None)
     day_strs = [str(d) for d in days]
     sessions = get_sessions(days)
 
@@ -851,6 +901,7 @@ def main():
 
     output = {
         "days": day_strs,
+        "weekly": weekly_rates(),
         "summary": {
             "user_sessions": user_session_count,
             "agent_sessions": agent_session_count,
@@ -901,7 +952,7 @@ def main():
         if project in project_wall_clock:
             p["wall_clock"] = project_wall_clock[project]
         if user_sessions:
-            p["details"] = user_sessions
+            p["details"] = [brief(s) for s in user_sessions] if len(days) > BRIEF_OVER_DAYS else user_sessions
         if agent_sessions:
             p["agent_sessions"] = len(agent_sessions)
             p["agents"] = [
@@ -914,6 +965,8 @@ def main():
         output["error_samples"] = all_errors[:15]
 
     output["permissions"] = parse_hook_log(days)
+    if "--unused-allow" in sys.argv:
+        output["permissions"]["unused_allow"] = unused_allow(days[-1])
     output["permissions"]["classifier_denials"] = len(denial_samples)
     if denial_samples:
         output["permissions"]["classifier_denial_samples"] = denial_samples[:15]
