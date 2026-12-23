@@ -1,21 +1,17 @@
 #!/bin/bash
 #
-# PreToolUse bounce-once gate for outward writes that a skill governs.
+# PreToolUse bounce-once gate.
 #
-# The first Jira create/edit, the first review/comment post (`gh api
-# …/pulls/N/reviews|comments` with a mutating flag, `gh pr review`, `gh pr
-# comment`), and the first PR body write (`gh pr create|edit` with a body flag)
-# in a session are refused, with the governing skill's rules as the reason. The
-# model rewrites the payload with the rules in front of it and re-issues the
-# call; the retry passes (per-session marker, 20 minutes).
+# The first Jira create/edit in a session is refused, with the jira skill's
+# rules as the reason. The model rewrites the payload with the rules in front of
+# it and re-issues the call; the retry passes (per-session marker, 20 minutes).
 #
 # The model's first `Skill(review)` launch is refused the same way when no user
 # prompt in the transcript mentions a review or /feature. The transcript can lag
 # the current turn, so the reason leaves the last message for the model to judge.
 #
-# Wired in claude/settings.json under hooks.PreToolUse three times: matcher
-# "mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue", matcher
-# "Bash" with `if: "Bash(gh *)"` so other Bash calls don't spawn it, and matcher
+# Wired in claude/settings.json under hooks.PreToolUse twice: matcher
+# "mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue", and matcher
 # "Skill" with no `if`: `Skill(review)` there misses launches with arguments.
 set -euo pipefail
 
@@ -31,26 +27,6 @@ case "$tool" in
   mcp__atlassian__createJiraIssue|mcp__atlassian__editJiraIssue)
     key=jira
     rules=$(sed -n '/^## Writing good tickets/,/^## After creating/p' "$skills/jira/SKILL.md" | sed '$d')
-    ;;
-  Bash)
-    cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty')
-    # A bare approval has no text to check.
-    bare_approval='^gh pr review [0-9]+ --approve$'
-    if [[ $cmd =~ $bare_approval ]]; then
-      exit 0
-    elif printf '%s' "$cmd" | grep -qE 'gh pr (review|comment)\b'; then
-      key=review
-    elif printf '%s' "$cmd" | grep -qE 'gh api [^|;&]*pulls/[0-9]+/(reviews|comments)' \
-      && printf '%s' "$cmd" | grep -qE -- '(--method|-X) *(POST|PUT|PATCH)|--input|(^| )-[fF] '; then
-      key=review
-    elif printf '%s' "$cmd" | grep -qE 'gh pr (create|edit)\b' \
-      && printf '%s' "$cmd" | grep -qE -- '(^| )(--body|--body-file|-b|-F)( |=)'; then
-      key=prbody
-    fi
-    case "$key" in
-      review) rules=$(sed -n '/^## Forbidden LLM tells/,/^## Bad-vs-good/p' "$skills/human-writing/SKILL.md") ;;
-      prbody) rules=$(cat "$skills/pr/body.md" 2>/dev/null || true) ;;
-    esac
     ;;
   Skill)
     [ "$(printf '%s' "$input" | jq -r '.tool_input.skill // empty')" = review ] || exit 0

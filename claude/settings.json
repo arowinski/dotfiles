@@ -521,16 +521,6 @@
         ]
       },
       {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "claude-gate-rules",
-            "if": "Bash(gh *)"
-          }
-        ]
-      },
-      {
         "matcher": "Skill",
         "hooks": [
           {
