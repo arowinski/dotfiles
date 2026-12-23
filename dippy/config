@@ -1,8 +1,7 @@
 # Runs through bin/dippy-auto. In auto mode only deny rules and asks with a
-# "Confirm:" message take effect; allows and the built-in handlers' asks give
-# way to settings.json permissions.allow and the classifier. Outside auto mode
-# every rule applies — the allows below are standard workflow commands that
-# dippy's built-in handlers would otherwise prompt for.
+# "Confirm:" message take effect; everything else goes to settings.json
+# permissions.allow and the classifier. So an `allow` belongs here only as an
+# exception to a deny or a Confirm ask above it (last match wins).
 
 # Outward-facing
 ask git push "Confirm: push"
@@ -17,49 +16,16 @@ ask gh stack merge "Confirm: merge"
 ask ssh "Confirm: remote shell — may be production"
 
 # Git mutations
-allow git add
-allow git commit
-allow git switch
-allow git pull
-allow git stash
 ask git stash drop "Confirm: deletes a stash"
 ask git stash clear "Confirm: deletes every stash"
-allow git mv
-allow git absorb
-allow git rebase
-# Editor value stays pinned — a wildcard here would allow any binary to run as the editor
-allow GIT_SEQUENCE_EDITOR=: git rebase *
-allow GIT_SEQUENCE_EDITOR=true git rebase *
-allow GIT_EDITOR=: git rebase *
-allow GIT_EDITOR=true git rebase *
-allow GIT_SEQUENCE_EDITOR=: GIT_EDITOR=: git rebase *
-allow git branch
 ask git branch -D "Confirm: deletes a branch even if unmerged"
 ask git branch --delete --force "Confirm: deletes a branch even if unmerged"
-# rtk compacts bare `git diff` (stat plus truncated hunks); the absolute path is how Claude gets the full patch
-allow /usr/bin/git diff
-allow /usr/bin/git status
-allow /usr/bin/git grep
-allow /usr/bin/git log
-allow /usr/bin/git show
-allow /usr/bin/git apply --check
-allow git checkout
 # Discards uncommitted changes; `--ours`/`--theirs` in a conflict don't match
 ask git checkout -- * "Confirm: discards uncommitted changes"
 ask git checkout * -- * "Confirm: overwrites files with another revision's"
 ask git checkout . "Confirm: discards uncommitted changes"
-allow git merge-tree
-allow bin/rails graphql:schema:validate
 
 # Filesystem
-allow touch
-allow mkdir
-allow cp
-# Probe files live in the session scratchpad; deleting them there is housekeeping
-allow rm -f /private/tmp/claude-501/*
-# `*` spans spaces — a second path could be anywhere, so multi-arg rm still asks (last match wins)
-ask rm -f /private/tmp/claude-501/* * "multi-path rm — a second path could be outside the scratchpad"
-ask rm -f /private/tmp/claude-501/*..* "rm path climbs out of the scratchpad"
 allow-redirect /tmp/**
 allow-redirect /private/tmp/**
 allow-redirect /dev/null
@@ -72,58 +38,11 @@ deny-redirect ~/Dev/** "Repo files change through Edit or Write"
 # Claude's own notes under the git dir are not repo files (last match wins)
 allow-redirect ~/gat/*/.git/claude/**
 allow-redirect ~/Dev/*/.git/claude/**
-# Shell keywords inside loops; dippy tokenizes them as commands
-allow break
-allow continue
-# URLs and HTML pages only — `open` also launches apps and runs .command files
-allow open http*
-allow open *.html
 
 # Project tools
-allow mix
-allow mix format
-allow MIX_ENV=test mix *
-allow MIX_ENV=dev mix *
-allow just
-allow RAILS_ENV=test just *
-allow CI=1 just *
-allow CI=true just *
-allow bundle exec rspec
-allow bundle exec rubocop
-allow bin/rspec
-allow bin/rubocop
-allow bundle exec rails db:prepare
-allow bundle exec rails db:migrate
-allow RAILS_ENV=test bundle exec rails db:drop
-allow RAILS_ENV=test bundle exec rails db:prepare
-allow RAILS_ENV=test bundle exec rails db:schema:dump
-allow RAILS_ENV=development bundle exec rails db:schema:dump
-allow bin/rails db:migrate
-allow bin/rails db:prepare
-allow bin/rails graphql:schema:json
-allow bin/rails runner
-allow bin/rails routes
-allow bin/rails db:migrate:status
-allow bin/brakeman
-allow bin/rake brakeman:run
-allow RAILS_ENV=test bin/rails *
-allow RAILS_ENV=development bin/rails *
-allow rails runner
-allow bin/packwerk check
-allow bin/packwerk validate
-allow yarn run
-allow APP_ENV=test NODE_ENV=test yarn run
-allow yarn jest
-allow yarn tsc
-allow yarn typecheck
-allow yarn prettier
-allow pg_dump
-allow psql
 # Matching is case-sensitive, SQL keywords are not
 ask psql *[Dd][Rr][Oo][Pp] * "Confirm: psql DROP"
 ask psql *[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee] * "Confirm: psql TRUNCATE"
-allow npx playwright test
-allow playwright-cli
 deny playwright-cli *close-all* "Sessions share one registry across workspaces: close yours by name (playwright-cli -s=<ws> close)"
 deny playwright-cli *kill-all* "Kills every Playwright daemon on the machine: close yours by name (playwright-cli -s=<ws> close)"
 deny playwright-cli install* "Installs skills or a browser: the installed Chrome is the browser, and flags come from playwright-cli --help <command>"
@@ -132,14 +51,10 @@ deny playwright-cli *--filename* "Relative paths land in the worktree: output go
 deny playwright-cli *--config* "A config can launch any binary: the defaults (installed Chrome, headless) need none"
 deny playwright-cli *--profile* "A persistent profile keeps the session cookie on disk: sessions stay in memory"
 deny playwright-cli *--persistent* "A persistent profile keeps the session cookie on disk: sessions stay in memory"
-allow git-commit-context
-allow sandbox
 deny srt "Use sandbox <command> — it pins the policy in ~/.srt-settings.json"
 deny /**/srt "Use sandbox <command> — it pins the policy in ~/.srt-settings.json"
 deny /**/srt * "Use sandbox <command> — it pins the policy in ~/.srt-settings.json"
-allow expert-lsp-shim
 deny python3 "Use sandbox python3 instead of python3"
-allow skill-eval
 deny ruby "Use sandbox ruby for one-liners, rails runner in Rails projects"
 deny node -e * "Throwaway JS eval — use sandbox node (network-isolated), or sandbox python3 for data"
 deny node --eval * "Throwaway JS eval — use sandbox node (network-isolated), or sandbox python3 for data"
@@ -177,28 +92,6 @@ deny sed * --in-place* "In-place edit — use the Edit tool (per-file Edits for 
 deny perl -i* * "In-place perl edit — use the Edit tool (per-file Edits for bulk)"
 deny perl -pi* * "In-place perl edit — use the Edit tool (per-file Edits for bulk)"
 deny perl -0pi* * "In-place perl edit — use the Edit tool (per-file Edits for bulk)"
-allow claude-retro
-allow claude-review-ledger
-allow claude-usage
-allow claude-workflow-cost
-allow agent-replay
-allow review-callers
-allow claude-panes
-allow claude plugin test
-allow claude plugin validate
-allow tmux-ws-running
-allow gh-comments
-allow gh-prs
-allow libdocs
-allow gh pr view
-allow gh pr checks
-allow gh pr list
-allow gh pr diff
-allow gh pr create
-allow gh pr edit
-allow gh pr ready
-allow gh pr checkout
-allow gh api
 ask gh api *--method * "Confirm: gh api mutating request — verify endpoint and payload"
 ask gh api *-X * "Confirm: gh api mutating request — verify endpoint and payload"
 ask gh api *--method=* "Confirm: gh api mutating request — verify endpoint and payload"
@@ -218,44 +111,6 @@ allow gh api graphql -f query=?query*
 allow gh api graphql -f query={*
 allow gh api graphql -f query=?{*
 ask gh api graphql *--input* "Confirm: gh api mutating request (body from file) — verify endpoint and payload"
-allow gh run view
-allow gh run list
-allow gh run watch
-allow gh search
-allow ensure-docker
-allow process-compose process list
-allow process-compose process logs
-allow docker compose logs
-allow docker logs
-allow ws
-allow git-clean-branches
-allow work-item
-allow mise ls
-allow mise ls-remote
-allow mise current
-allow mise which
-allow mise where
-allow mise settings get
-allow mise settings ls
-allow mise config ls
-allow mise config get
-allow mise doctor
-allow tmux
 ask tmux send-keys "Confirm: types into a pane, which may be a Claude session"
-allow rubocop
-allow shellcheck
-allow dscacheutil -q
-allow bundle show
-allow bundle info
-allow bundle outdated
-allow gem which
-allow gem list
-allow gem contents
-allow gem info
-allow gem env
-allow npm ls
-allow npm view
-allow npm explain
-allow git worktree list
 
 set log-full
