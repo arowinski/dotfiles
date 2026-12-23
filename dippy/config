@@ -119,14 +119,9 @@ allow yarn typecheck
 allow yarn prettier
 allow pg_dump
 allow psql
-ask psql *CREATE * "psql DDL (CREATE)"
-ask psql *DROP * "psql DDL (DROP)"
-ask psql *DELETE * "psql DML write (DELETE)"
-ask psql *TRUNCATE * "psql DDL (TRUNCATE)"
-ask psql *ALTER * "psql DDL (ALTER)"
-ask psql *-f * "psql executes file — verify contents"
-ask psql *--file * "psql executes file — verify contents"
-ask psql *--file=* "psql executes file — verify contents"
+# Matching is case-sensitive, SQL keywords are not
+ask psql *[Dd][Rr][Oo][Pp] * "Confirm: psql DROP"
+ask psql *[Tt][Rr][Uu][Nn][Cc][Aa][Tt][Ee] * "Confirm: psql TRUNCATE"
 allow npx playwright test
 allow playwright-cli
 deny playwright-cli *close-all* "Sessions share one registry across workspaces: close yours by name (playwright-cli -s=<ws> close)"
