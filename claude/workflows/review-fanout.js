@@ -228,7 +228,7 @@ const exercise = A.exercise === false || A.tester === false
   ? Promise.resolve(null)
   : safe('tester', agent(
     [
-      `Repo: ${A.tree}. ${patchLine} ${refsLine} PR: ${A.pr || 'none'}. Ticket file: ${A.ticket || 'none'}. Design: ${A.design || 'none'}. Work item: ${A.item || 'none'}. This branch's step: ${A.step || 'none'}.`,
+      `Repo: ${A.tree}. Patch: ${A.patch}. ${refsLine} PR: ${A.pr || 'none'}. Ticket file: ${A.ticket || 'none'}. Design: ${A.design || 'none'}. Work item: ${A.item || 'none'}. This branch's step: ${A.step || 'none'}.`,
       "This is /review's exercise step: build the behaviour list and run each line. Return the setup line and one entry per behaviour through the structured output.",
     ].join('\n'),
     { agentType: 'tester', schema: EXERCISE, label: 'tester', phase: 'Exercise' }
