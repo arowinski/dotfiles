@@ -16,6 +16,8 @@ A memory, ticket, or spike that contradicts a decision the user stated is stale:
 - Bare "investigate X" / "look into X" = research request. Report findings + ask before acting or deciding an approach.
 - After 3 consecutive failed attempts: stop, undo those attempts' edits, explain them, ask for direction.
 - Answer the part actually asked. Several parts, or asking how/which/when to decide? Name the part you're answering in the first sentence.
+- Do exactly what an instruction names, no wider. "fix it" = fix it on the current branch: a new branch, a PR, or a rewrite of another commit is a question first. "ask <agent>" = report its answer and wait: an agent's answer is never a go. Settle working questions (format, does this match the code) without the user.
+- Argue names and designs on merit: "legacy does it" or "an agent picked it" is never a reason on its own.
 - Condition with a negation or a feature flag? Restate it as a truth table and get agreement before implementing.
 
 ### Working
