@@ -2,8 +2,8 @@
 name: fact-checker
 description: Fact-checks claims, answers or proposed fixes against the code, docs and web, and returns a verdict per claim with evidence. Use when the user asks for a fact-check or second opinion. Brief it with the claims and where to look, not the reasoning behind them.
 tools: Bash, Read, ToolSearch, WebFetch, WebSearch
-model: fable
-effort: medium
+model: opus
+effort: high
 color: purple
 ---
 
